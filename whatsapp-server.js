@@ -17,10 +17,12 @@
 
 "use strict";
 
-try { require("dotenv").config(); } catch (_) {}
+const path    = require("path");
+try {
+  require("dotenv").config({ path: path.join(__dirname, ".env") });
+} catch (_) {}
 
 const fs      = require("fs");
-const path    = require("path");
 const http    = require("http");
 const https   = require("https");
 const { execSync } = require("child_process");
@@ -34,7 +36,7 @@ const UPLOAD_ROOT = path.join(__dirname, "uploads", "wa");
 try { fs.mkdirSync(UPLOAD_ROOT, { recursive: true }); } catch (_) {}
 
 const PORT            = parseInt(process.env.PORT || "3001", 10);
-const WA_SECRET       = process.env.WA_SECRET || "futureshield-wa-secret";
+const WA_SECRET       = String(process.env.WA_SECRET || "futureshield-wa-secret").trim();
 const COUNTRY_CODE    = process.env.COUNTRY_CODE || "91";
 const DELAY_MIN       = parseInt(process.env.MSG_DELAY_MIN || "3000", 10);
 const DELAY_MAX       = parseInt(process.env.MSG_DELAY_MAX || "6000", 10);
@@ -468,13 +470,25 @@ app.use((req, res, next) => {
 });
 
 function requireAuth(req, res, next) {
-  const token = (req.headers.authorization || "").startsWith("Bearer ")
+  const raw = (req.headers.authorization || "").startsWith("Bearer ")
     ? req.headers.authorization.slice(7) : "";
+  const token = String(raw || "").trim();
   if (!token) {
-    return res.status(401).json({ error: "Unauthorized. Send Authorization: Bearer <WA_SECRET>", code: "MISSING_TOKEN" });
+    return res.status(401).json({
+      error: "Unauthorized. Send Authorization: Bearer <WA_SECRET>",
+      code: "MISSING_TOKEN",
+    });
   }
   if (token !== WA_SECRET) {
-    return res.status(401).json({ error: "Bearer token does not match WA_SECRET.", code: "INVALID_TOKEN" });
+    return res.status(401).json({
+      error: "Bearer token does not match WA_SECRET.",
+      code: "INVALID_TOKEN",
+      hint: "In Admin → System Configuration, set Server Secret Token to the exact WA_SECRET from FutureShield/.env, then click Save & Test Connection. Restart the WhatsApp server after changing .env.",
+      expectedTokenPrefix: WA_SECRET.slice(0, 4) + "…",
+      expectedTokenLength: WA_SECRET.length,
+      receivedTokenPrefix: token.slice(0, 4) + "…",
+      receivedTokenLength: token.length,
+    });
   }
   next();
 }
@@ -719,8 +733,12 @@ function startHttpServer() {
     console.log(`║  Listening on ${base.padEnd(37)}║`);
     console.log(`║  Health: ${base}/wa/health`.padEnd(56) + `║`);
     console.log(`║  Header: X-User-Id required on session routes         ║`);
+    console.log(`║  WA_SECRET length: ${String(WA_SECRET.length).padEnd(33)}║`);
+    console.log(`║  WA_SECRET prefix: ${(WA_SECRET.slice(0, 4) + "…").padEnd(33)}║`);
     console.log(`╚═══════════════════════════════════════════════════════╝\n`);
-  });
+    if (!process.env.WA_SECRET) {
+      console.warn("[WA] WARNING: WA_SECRET not set in .env — using built-in default. Set WA_SECRET in FutureShield/.env and match it in System Configuration.");
+    }
 
   return server;
 }

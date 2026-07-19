@@ -317,7 +317,14 @@ window.initContestManagement = function initContestManagement(db, fs, ui) {
 
     const pctEl = document.getElementById("dash-contest-progress-count");
     const subEl = document.getElementById("dash-contest-progress-sub");
-    if (pctEl) pctEl.textContent = isAdmin ? String(live.length) : "—";
+    if (pctEl) {
+      const next = isAdmin ? String(live.length) : "—";
+      if (typeof window.animateDashboardMetric === "function") {
+        window.animateDashboardMetric(pctEl, next);
+      } else {
+        pctEl.textContent = next;
+      }
+    }
     if (subEl) {
       subEl.textContent = !isAdmin
         ? "Active contests"
@@ -678,7 +685,14 @@ window.initContestManagement = function initContestManagement(db, fs, ui) {
     const subEl = document.getElementById("dash-contest-sub");
     const live = window.getLiveContests();
 
-    if (pctEl) pctEl.textContent = `${Math.round(progress.managerPct)}%`;
+    if (pctEl) {
+      const next = `${Math.round(progress.managerPct)}%`;
+      if (typeof window.animateDashboardMetric === "function") {
+        window.animateDashboardMetric(pctEl, next);
+      } else {
+        pctEl.textContent = next;
+      }
+    }
     if (subEl) {
       const suffix =
         live.length > 1 ? ` · ${live.length} active contests` : " · Tap for progress";

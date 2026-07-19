@@ -2,7 +2,6 @@
 module.exports = {
   content: [
     "./index.html",
-    "./card.html",
     "./mobile/www/index.html",
   ],
   theme: {

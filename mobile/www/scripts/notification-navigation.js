@@ -62,7 +62,8 @@ window.getNotificationRoute = function getNotificationRoute(notif) {
     default:
       if (role === "admin") return { section: "dashboard" };
       if (role === "manager") return { section: "dashboard" };
-      return { section: "digitalcard" };
+      if (role === "advisor") return { section: "whatsapp" };
+      return { section: "dashboard" };
   }
 };
 

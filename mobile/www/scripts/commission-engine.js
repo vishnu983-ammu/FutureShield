@@ -89,16 +89,24 @@ function resolveMonthRange(fromMonth, toMonth) {
   return { start, end, label, fromMonth: from.key, toMonth: to.key, monthKeys };
 }
 
+function saleAttributionDate(sale) {
+  // Historical reporting: attribute to Closed saleDate when set, else Approved date
+  return toDate(sale?.saleDate) || toDate(sale?.approvedAt) || toDate(sale?.submittedAt) || toDate(sale?.createdAt);
+}
+
+/** @deprecated use saleAttributionDate — kept for callers expecting approved-date naming */
 function saleApprovedDate(sale) {
-  return toDate(sale?.approvedAt) || toDate(sale?.saleDate) || toDate(sale?.submittedAt);
+  return saleAttributionDate(sale);
 }
 
 function saleMonthKey(sale) {
+  const d = saleAttributionDate(sale);
+  if (d) return monthKeyFromDate(d);
+  // Fallback for legacy docs without usable dates
   if (sale?.commissionMonthKey && parseMonthKey(sale.commissionMonthKey)) {
     return sale.commissionMonthKey;
   }
-  const d = saleApprovedDate(sale);
-  return d ? monthKeyFromDate(d) : null;
+  return null;
 }
 
 function saleInMonthRange(sale, fromMonth, toMonth) {
@@ -680,6 +688,9 @@ const api = {
   formatMonthLabel,
   resolveMonthRange,
   monthKeysInRange,
+  saleAttributionDate,
+  saleApprovedDate,
+  saleMonthKey,
   saleInMonthRange,
   saleBelongsToManager,
   normalizeReportOpts,

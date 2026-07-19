@@ -7,12 +7,36 @@
 
 window.PAYMENT_PENDING_DAYS = 15;
 
+/** True when advisor/agent name indicates a Direct (no-agent) sale. */
+window.isAgentNameDirect = function (name) {
+  const n = String(name || "").trim().toLowerCase();
+  if (!n) return false;
+  if (n === "direct") return true;
+  // Legacy label written when manager self-sale is submitted
+  if (n === "direct sale (manager)" || n.startsWith("direct sale")) return true;
+  return false;
+};
+
+/**
+ * Direct sale = manager-direct flag OR agent/advisor name is "Direct".
+ * Direct sales skip Advisor/Agent payout; Manager payout may still apply.
+ */
+window.isDirectSale = function (sale) {
+  if (!sale) return false;
+  if (sale.isManagerDirectSale === true || sale.skipAgentPayout === true) return true;
+  return window.isAgentNameDirect(sale.agentName || sale.advisorName || "");
+};
+
+window.shouldSkipAgentPayout = function (sale) {
+  return window.isDirectSale(sale);
+};
+
 window.normalizePaymentStatuses = function (sale) {
   if (!sale || sale.approvalStatus !== "approved") {
     return { advisorStatus: "n/a", managerStatus: "n/a" };
   }
-  const isDirect = sale.isManagerDirectSale === true;
-  const advisorStatus = isDirect ? "n/a" : (sale.advisorCommissionStatus || "pending");
+  const skipAgentPayout = window.shouldSkipAgentPayout(sale);
+  const advisorStatus = skipAgentPayout ? "n/a" : (sale.advisorCommissionStatus || "pending");
   const managerStatus = sale.managerCommissionStatus || "pending";
   return { advisorStatus, managerStatus };
 };
@@ -70,21 +94,34 @@ window.getSalePaymentCommission = function (sale) {
     managerCommission = Number(sale.managerCommission) || 0;
   }
 
+  // Prefer net payable after customer-commission agent share (split funding)
+  const payableAdv = Number(sale.advisorCommissionPayable);
+  const payableMgr = Number(sale.managerCommissionPayable);
+  if (Number.isFinite(payableAdv) && payableAdv >= 0) {
+    advisorCommission = payableAdv;
+  }
+  if (Number.isFinite(payableMgr) && payableMgr >= 0) {
+    managerCommission = payableMgr;
+  }
+
   let advisorCommissionPct = sale.advisorCommissionPct;
   let managerCommissionPct = sale.managerCommissionPct;
   let managerDirectPct = sale.managerDirectPct;
 
   const premium = Number(sale.premiumAmount) || 0;
-  const isDirect = sale.isManagerDirectSale === true;
+  const skipAgentPayout = window.shouldSkipAgentPayout(sale);
+  const isDirect = skipAgentPayout;
   const missingAmount = isDirect
-    ? managerCommission === 0
-    : advisorCommission === 0 || managerCommission === 0;
+    ? managerCommission === 0 && !(Number.isFinite(payableMgr) && payableMgr === 0)
+    : (advisorCommission === 0 && !(Number.isFinite(payableAdv) && payableAdv === 0)) ||
+      (managerCommission === 0 && !(Number.isFinite(payableMgr) && payableMgr === 0));
   const missingPct =
     (isDirect && managerDirectPct == null) ||
     (!isDirect && (advisorCommissionPct == null || managerCommissionPct == null));
 
   if (
     premium > 0 &&
+    sale.commissionOverridden !== true &&
     typeof window.computeSaleCommissions === "function" &&
     (missingAmount || missingPct)
   ) {
@@ -95,14 +132,25 @@ window.getSalePaymentCommission = function (sale) {
       fallback: sale,
     });
     if (isDirect) {
-      if (managerCommission === 0) managerCommission = comm.managerCommission || 0;
+      if (managerCommission === 0 && !(Number.isFinite(payableMgr))) {
+        managerCommission = comm.managerCommission || 0;
+      }
       if (managerDirectPct == null) managerDirectPct = comm.managerDirectPct;
     } else {
-      if (advisorCommission === 0) advisorCommission = comm.advisorCommission || 0;
-      if (managerCommission === 0) managerCommission = comm.managerCommission || 0;
+      if (advisorCommission === 0 && !(Number.isFinite(payableAdv))) {
+        advisorCommission = comm.advisorCommission || 0;
+      }
+      if (managerCommission === 0 && !(Number.isFinite(payableMgr))) {
+        managerCommission = comm.managerCommission || 0;
+      }
       if (advisorCommissionPct == null) advisorCommissionPct = comm.advisorCommissionPct;
       if (managerCommissionPct == null) managerCommissionPct = comm.managerCommissionPct;
     }
+  }
+
+  // Direct / skip-agent: never treat advisor share as a payout (stays in Company pool)
+  if (skipAgentPayout) {
+    advisorCommission = 0;
   }
 
   return {
@@ -134,22 +182,34 @@ window.initPaymentApproval = function initPaymentApproval(db, fs, ui) {
 
   function commissionDetailForRole(sale, role) {
     const comm = window.getSalePaymentCommission(sale);
-    const isDirect = sale.isManagerDirectSale === true;
+    const skipAgentPayout = window.shouldSkipAgentPayout(sale);
+    const agentShare = Number(sale.customerAgentContribution) || 0;
+    const agentNote = agentShare > 0
+      ? `net after ₹${agentShare.toLocaleString("en-IN")} customer share`
+      : "";
+
     if (role === "advisor") {
+      if (skipAgentPayout) {
+        return { amount: 0, detail: "Direct sale — no advisor payout" };
+      }
+      const pct = comm.advisorCommissionPct != null ? `${comm.advisorCommissionPct}% of premium` : "";
       return {
         amount: comm.advisorCommission || 0,
-        detail: comm.advisorCommissionPct != null ? `${comm.advisorCommissionPct}% of premium` : "",
+        detail: [pct, agentNote].filter(Boolean).join(" · "),
       };
     }
-    if (isDirect) {
+    if (skipAgentPayout) {
+      const pct = comm.managerDirectPct != null ? `${comm.managerDirectPct}% direct incentive` : "";
       return {
         amount: comm.managerCommission || 0,
-        detail: comm.managerDirectPct != null ? `${comm.managerDirectPct}% direct incentive` : "",
+        detail: [pct, agentNote].filter(Boolean).join(" · "),
       };
     }
+    const pct = comm.managerCommissionPct != null ? `${comm.managerCommissionPct}% override` : "";
+    // Manager override (non-direct) is not reduced by agent contribution
     return {
       amount: comm.managerCommission || 0,
-      detail: comm.managerCommissionPct != null ? `${comm.managerCommissionPct}% override` : "",
+      detail: pct,
     };
   }
 
@@ -158,6 +218,10 @@ window.initPaymentApproval = function initPaymentApproval(db, fs, ui) {
     const sale = findSale(saleId);
     if (!sale) {
       showToast("Sale record not found.", "error");
+      return;
+    }
+    if (role === "advisor" && window.shouldSkipAgentPayout(sale)) {
+      showToast("Direct sale — Advisor payout is not required. Release Manager payout only.", "error");
       return;
     }
     const { amount, detail } = commissionDetailForRole(sale, role);
@@ -193,6 +257,13 @@ window.initPaymentApproval = function initPaymentApproval(db, fs, ui) {
       return;
     }
 
+    const salePre = findSale(saleId) || {};
+    const skipAgentPayout = window.shouldSkipAgentPayout(salePre);
+    if (role === "advisor" && skipAgentPayout) {
+      showToast("Direct sale — Advisor/Agent payout is skipped. Release Manager payout only.", "error");
+      return;
+    }
+
     btn.disabled = true;
     spinner?.classList.remove("hidden");
 
@@ -210,6 +281,12 @@ window.initPaymentApproval = function initPaymentApproval(db, fs, ui) {
       patch.managerCommissionTransactionId = txnId;
       patch.managerCommissionRejectionReason = "";
       patch.managerCommissionRejectionDate = null;
+      // Normalize direct sales so advisor stays N/A (never paid as expense)
+      if (skipAgentPayout) {
+        patch.skipAgentPayout = true;
+        patch.isManagerDirectSale = true;
+        patch.advisorCommissionStatus = "n/a";
+      }
     }
 
     try {
@@ -217,13 +294,93 @@ window.initPaymentApproval = function initPaymentApproval(db, fs, ui) {
       const cachePatch = { ...patch };
       if (role === "advisor") cachePatch.advisorCommissionApprovalDate = clientDate;
       else cachePatch.managerCommissionApprovalDate = clientDate;
+
+      // Payment-released accounting: log expense + reduce Company Commission pool
+      const sale = findSale(saleId) || salePre;
+      const mergedSale = { ...sale, ...cachePatch };
+      const { amount } = commissionDetailForRole(mergedSale, role);
+      const payeeName = role === "advisor" ? (sale.advisorName || "") : (sale.managerName || "");
+      let expenseId = null;
+      let customerExpenseId = sale.customerCommissionExpenseId || null;
+
+      // Log Customer Commission expense once per sale (Company + Agent contributions)
+      const customerTotal = Number(sale.customerCommissionTotal);
+      const hasCustomerShare =
+        (Number.isFinite(customerTotal) && customerTotal > 0) ||
+        ((Number(sale.customerCompanyContribution) || 0) + (Number(sale.customerAgentContribution) || 0) > 0);
+      if (
+        hasCustomerShare &&
+        !customerExpenseId &&
+        typeof window.logCustomerCommissionExpense === "function"
+      ) {
+        try {
+          customerExpenseId = await window.logCustomerCommissionExpense({
+            saleId,
+            companyAmount: Number(sale.customerCompanyContribution) || 0,
+            agentAmount: Number(sale.customerAgentContribution) || 0,
+            customerName: sale.customerName || "",
+            transactionId: txnId,
+          });
+          if (customerExpenseId) {
+            patch.customerCommissionExpenseId = customerExpenseId;
+            cachePatch.customerCommissionExpenseId = customerExpenseId;
+            await updateDoc(doc(db, "closed_sales", saleId), {
+              customerCommissionExpenseId: customerExpenseId,
+            });
+          }
+        } catch (ccErr) {
+          console.error("[PaymentStatus] customer commission expense log failed:", ccErr);
+          showToast("Payment released, but Customer Commission expense log failed.", "error");
+        }
+      }
+
+      // Direct sales: never create Advisor/Agent payout expense (share stays in Company Commission)
+      const allowAgentPayoutExpense = !(role === "advisor" && skipAgentPayout);
+      if (
+        allowAgentPayoutExpense &&
+        amount > 0 &&
+        typeof window.logCommissionPayoutExpense === "function"
+      ) {
+        try {
+          expenseId = await window.logCommissionPayoutExpense({
+            saleId,
+            role,
+            amount,
+            payeeName,
+            customerName: sale.customerName || "",
+            transactionId: txnId,
+          });
+          if (role === "advisor") {
+            patch.advisorCommissionExpenseId = expenseId;
+            cachePatch.advisorCommissionExpenseId = expenseId;
+          } else {
+            patch.managerCommissionExpenseId = expenseId;
+            cachePatch.managerCommissionExpenseId = expenseId;
+          }
+          if (expenseId) {
+            await updateDoc(doc(db, "closed_sales", saleId), role === "advisor"
+              ? { advisorCommissionExpenseId: expenseId }
+              : { managerCommissionExpenseId: expenseId });
+          }
+        } catch (expErr) {
+          console.error("[PaymentStatus] payout expense log failed:", expErr);
+          showToast("Payment released, but expense log failed. Check Expenses later.", "error");
+        }
+      }
+
       window.patchClosedSaleInCache?.(saleId, cachePatch);
       window.renderPaymentStatusPage?.(window._closedSalesCache || []);
+      if (typeof window.refreshDashboardSummaryTiles === "function") {
+        window.refreshDashboardSummaryTiles();
+      }
       window.closePaymentApproveModal();
-      showToast(`${roleLabel(role)} approved. Transaction ID saved.`, "success");
+      showToast(
+        `${roleLabel(role)} payment released` + (expenseId ? " and logged to Expenses." : "."),
+        "success"
+      );
     } catch (err) {
       console.error("[PaymentStatus] approve failed:", err);
-      showToast("Could not approve payment. Please try again.", "error");
+      showToast("Could not release payment. Please try again.", "error");
     } finally {
       btn.disabled = false;
       spinner?.classList.add("hidden");
@@ -235,6 +392,10 @@ window.initPaymentApproval = function initPaymentApproval(db, fs, ui) {
     const sale = findSale(saleId);
     if (!sale) {
       showToast("Sale record not found.", "error");
+      return;
+    }
+    if (role === "advisor" && window.shouldSkipAgentPayout(sale)) {
+      showToast("Direct sale — Advisor payout does not apply.", "error");
       return;
     }
     const { amount, detail } = commissionDetailForRole(sale, role);
@@ -322,7 +483,7 @@ window.initPaymentApproval = function initPaymentApproval(db, fs, ui) {
           ? sale.advisorCommissionTransactionId
           : sale.managerCommissionTransactionId;
       return `<div class="space-y-1">
-        <span class="inline-block text-xs font-semibold px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-700">Approved</span>
+        <span class="inline-block text-xs font-semibold px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-700">Released</span>
         ${txnId ? `<p class="text-xs text-gray-600">Txn: <span class="font-mono">${esc(txnId)}</span></p>` : ""}
         ${dateStr ? `<p class="text-xs text-gray-400">${esc(dateStr)}</p>` : ""}
       </div>`;
@@ -347,19 +508,19 @@ window.initPaymentApproval = function initPaymentApproval(db, fs, ui) {
     return `<div class="space-y-1">
       <div class="flex items-center gap-1.5 flex-wrap">
         <button type="button" class="btn-approve text-xs !px-2 !py-1"
-          onclick="window.openPaymentApproveModal('${safeId}', '${role}')">✓ Approve</button>
+          onclick="window.openPaymentApproveModal('${safeId}', '${role}')">Release Payment</button>
         <button type="button" class="btn-reject text-xs !px-2 !py-1"
           onclick="window.openPaymentRejectModal('${safeId}', '${role}')">✗ Reject</button>
       </div>
-      <p class="text-xs text-amber-600 font-medium">Pending payout</p>
+      <p class="text-xs text-amber-600 font-medium">Pending Payout</p>
     </div>`;
   }
 
   function renderCommissionCell(sale, role) {
     const { amount, detail } = commissionDetailForRole(sale, role);
-    const isDirect = sale.isManagerDirectSale === true;
-    if (role === "advisor" && isDirect) {
-      return `<span class="text-gray-300">—</span>`;
+    const skipAgentPayout = window.shouldSkipAgentPayout(sale);
+    if (role === "advisor" && skipAgentPayout) {
+      return `<span class="text-gray-400 text-xs">Company retained</span>`;
     }
     const cls = role === "advisor" ? "text-sky-700" : "text-violet-700";
     return `<div>
@@ -415,10 +576,10 @@ window.initPaymentApproval = function initPaymentApproval(db, fs, ui) {
 
     tbody.innerHTML = pendingSales
       .map((s) => {
-        const isDirect = s.isManagerDirectSale === true;
+        const skipAgentPayout = window.shouldSkipAgentPayout(s);
         const approvedStr = window.formatPaymentActionDate(s.approvedAt) || "—";
-        const saleType = isDirect
-          ? `<span class="text-xs font-semibold px-2 py-0.5 rounded-full bg-violet-100 text-violet-700">Manager self-sale</span>`
+        const saleType = skipAgentPayout
+          ? `<span class="text-xs font-semibold px-2 py-0.5 rounded-full bg-violet-100 text-violet-700">Direct sale</span>`
           : `<span class="text-xs font-semibold px-2 py-0.5 rounded-full bg-sky-100 text-sky-700">Advisor sale</span>`;
 
         return `<tr class="border-b border-gray-50 hover:bg-teal-50/40 transition-colors" id="payment-row-${escFn(s.id)}" data-sale-id="${escFn(s.id)}">
@@ -428,11 +589,13 @@ window.initPaymentApproval = function initPaymentApproval(db, fs, ui) {
           </td>
           <td class="px-5 py-3 text-sm">${escFn(s.productCategory)}</td>
           <td class="px-5 py-3 font-semibold text-indigo-700 whitespace-nowrap">₹${Number(s.premiumAmount || 0).toLocaleString("en-IN")}</td>
-          <td class="px-5 py-3 text-sm">${isDirect ? `<span class="text-gray-400 text-xs">N/A</span>` : escFn(s.advisorName || "—")}</td>
+          <td class="px-5 py-3 text-sm">${skipAgentPayout ? `<span class="text-gray-400 text-xs">Direct</span>` : escFn(s.advisorName || "—")}</td>
           <td class="px-5 py-3">${renderCommissionCell(s, "advisor")}</td>
           <td class="px-5 py-3 text-sm">${escFn(s.managerName || "—")}</td>
           <td class="px-5 py-3">${renderCommissionCell(s, "manager")}</td>
-          <td class="px-5 py-3 align-top min-w-[150px]">${isDirect ? `<span class="text-gray-300 text-xs">—</span>` : renderPaymentActionCell(s, "advisor")}</td>
+          <td class="px-5 py-3 align-top min-w-[150px]">${skipAgentPayout
+            ? `<span class="text-xs text-gray-400 font-medium">Advisor payout disabled</span>`
+            : renderPaymentActionCell(s, "advisor")}</td>
           <td class="px-5 py-3 align-top min-w-[150px]">${renderPaymentActionCell(s, "manager")}</td>
           <td class="px-5 py-3 text-xs text-gray-400 whitespace-nowrap">${escFn(approvedStr)}</td>
         </tr>`;
@@ -454,16 +617,25 @@ window.initPaymentApproval = function initPaymentApproval(db, fs, ui) {
     const sales = (window._closedSalesCache || []).filter((s) => s.approvalStatus === "approved");
     let updated = 0;
     for (const sale of sales) {
-      const isDirect = sale.isManagerDirectSale === true;
-      const needsAdvisor = !isDirect && !sale.advisorCommissionStatus;
+      const skipAgentPayout = window.shouldSkipAgentPayout(sale);
+      const needsAdvisor = !skipAgentPayout && !sale.advisorCommissionStatus;
       const needsManager = !sale.managerCommissionStatus;
       const needsCreated = !sale.paymentCreatedAt;
       const needsFlag = sale.paymentPendingNotificationSent === undefined;
-      if (!needsAdvisor && !needsManager && !needsCreated && !needsFlag) continue;
+      const needsDirectNormalize = skipAgentPayout && (
+        sale.advisorCommissionStatus !== "n/a" ||
+        sale.skipAgentPayout !== true ||
+        sale.isManagerDirectSale !== true
+      );
+      if (!needsAdvisor && !needsManager && !needsCreated && !needsFlag && !needsDirectNormalize) continue;
 
       const patch = {};
       if (needsAdvisor) patch.advisorCommissionStatus = "pending";
-      if (isDirect && !sale.advisorCommissionStatus) patch.advisorCommissionStatus = "n/a";
+      if (skipAgentPayout) {
+        patch.advisorCommissionStatus = "n/a";
+        patch.skipAgentPayout = true;
+        patch.isManagerDirectSale = true;
+      }
       if (needsManager) patch.managerCommissionStatus = "pending";
       if (needsCreated) patch.paymentCreatedAt = sale.approvedAt || serverTimestamp();
       if (needsFlag) patch.paymentPendingNotificationSent = false;

@@ -40,6 +40,7 @@ window.getNotificationRoute = function getNotificationRoute(notif) {
       return { section: "closedsales", recordId: saleId, recordKind: "sale" };
 
     case "followup_scheduled":
+    case "followup_reminder":
       return { section: "followups", recordId: leadId, recordKind: "lead" };
 
     case "policy_renewal":
@@ -62,7 +63,8 @@ window.getNotificationRoute = function getNotificationRoute(notif) {
     default:
       if (role === "admin") return { section: "dashboard" };
       if (role === "manager") return { section: "dashboard" };
-      return { section: "digitalcard" };
+      if (role === "advisor") return { section: "whatsapp" };
+      return { section: "dashboard" };
   }
 };
 

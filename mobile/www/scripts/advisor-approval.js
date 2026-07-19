@@ -66,14 +66,6 @@ window.normalizeAdvisorFromData = function normalizeAdvisorFromData(id, data) {
     createdAt: raw.createdAt,
     createdByRole: raw.createdByRole || "",
     createdById: raw.createdById || "",
-    cardEnabled: raw.cardEnabled === true,
-    cardSlug: raw.cardSlug || "",
-    designation: raw.designation || "",
-    email: raw.email || "",
-    photoBase64: raw.photoBase64 || "",
-    whatsappNumber: raw.whatsappNumber || "",
-    cardBio: raw.cardBio || "",
-    cardBranch: raw.cardBranch || "",
     username: raw.username || "",
   };
 };

@@ -3,8 +3,8 @@
  * FutureShield — Daily Renewal Notification Cron
  *
  * Runs once per day (schedule via Task Scheduler, cron, or GitHub Actions).
- * Finds approved closed_sales where renewalNotifyDateKey == today (expiry - 5 days),
- * sends in-app notifications to Admin, Manager, and Advisor, then marks each
+ * Finds approved closed_sales where renewalNotifyDateKey == today (expiry - 7 days),
+ * sends in-app notifications to Admin and Manager, then marks each
  * sale with renewalNotificationSent = true (once per policy).
  *
  * Setup:
@@ -39,12 +39,15 @@ function formatDateKeyDisplay(dateKey) {
 
 function buildRenewalNotificationMessage(sale) {
   const expiryLabel = formatDateKeyDisplay(sale.renewalExpiryDateKey);
+  const years = Number(sale.policyTermYears) === 2 || Number(sale.policyTermYears) === 3
+    ? Number(sale.policyTermYears)
+    : 1;
   return [
     `Customer: ${sale.customerName || "—"} · ${sale.phone || "—"}`,
     `Product: ${sale.productCategory || "—"}${sale.subCategory ? ` · ${sale.subCategory}` : ""}`,
     `Reference: ${sale.policyReference || "—"}`,
-    `Expiry: ${expiryLabel} (365-day policy)`,
-    `Advisor: ${sale.advisorName || "—"} · Manager: ${sale.managerName || "—"}`,
+    `Expiry: ${expiryLabel} (${years}-year / ${years * 365}-day policy)`,
+    `Manager: ${sale.managerName || "—"} · Advisor: ${sale.advisorName || "—"}`,
   ].join("\n");
 }
 
@@ -86,13 +89,12 @@ async function main() {
   console.info("[Renewal Cron] Matched policies:", snap.size);
 
   let sent = 0;
-  const batchLimit = 400;
   let batch = db.batch();
   let batchOps = 0;
 
   for (const docSnap of snap.docs) {
     const sale = { id: docSnap.id, ...docSnap.data() };
-    const title = "Policy Renewal Due in 5 Days";
+    const title = "Policy Renewal Due in 7 Days";
     const message = buildRenewalNotificationMessage(sale);
     const metadata = {
       saleId: sale.id,
@@ -103,6 +105,7 @@ async function main() {
       policyReference: sale.policyReference || "",
       policyReferenceType: sale.policyReferenceType || "",
       renewalExpiryDateKey: sale.renewalExpiryDateKey || "",
+      policyTermYears: Number(sale.policyTermYears) || 1,
       advisorId: sale.advisorId || "",
       advisorName: sale.advisorName || "",
       managerId: sale.managerId || "",
@@ -116,7 +119,6 @@ async function main() {
         { id: "admin", role: "admin" },
       ];
       if (sale.managerId) recipients.push({ id: sale.managerId, role: "manager" });
-      if (sale.advisorId) recipients.push({ id: sale.advisorId, role: "advisor" });
 
       for (const r of recipients) {
         const notifRef = db.collection("notifications").doc();
@@ -126,9 +128,9 @@ async function main() {
           type: "policy_renewal",
           title,
           message,
-          isRead: false,
-          createdAt: admin.firestore.FieldValue.serverTimestamp(),
           metadata,
+          read: false,
+          createdAt: admin.firestore.FieldValue.serverTimestamp(),
         });
         batchOps++;
       }
@@ -139,13 +141,12 @@ async function main() {
       });
       batchOps++;
 
-      if (batchOps >= batchLimit) {
+      if (batchOps >= 400) {
         await batch.commit();
         batch = db.batch();
         batchOps = 0;
       }
     }
-
     sent++;
   }
 
@@ -153,11 +154,11 @@ async function main() {
     await batch.commit();
   }
 
-  console.info("[Renewal Cron] Complete — policies processed:", sent);
+  console.info("[Renewal Cron] Done. Notifications prepared for", sent, "policies.");
   process.exit(0);
 }
 
-main().catch(err => {
-  console.error("[Renewal Cron] Fatal error:", err);
+main().catch((err) => {
+  console.error("[Renewal Cron] Fatal:", err);
   process.exit(1);
 });

@@ -55,7 +55,6 @@ app.listen(PORT, () => {
   console.log("  FutureShield Admin Dashboard");
   console.log("  ────────────────────────────");
   console.log(`  Local:  http://localhost:${PORT}/`);
-  console.log(`  Card:   http://localhost:${PORT}/card.html`);
   console.log(`  APK:    http://localhost:${PORT}/downloads/future-shield.apk`);
   console.log("");
   console.log("  Press Ctrl+C to stop.");

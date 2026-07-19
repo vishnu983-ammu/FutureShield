@@ -8,10 +8,6 @@
       "dest": "/public/downloads/$1"
     },
     {
-      "src": "/card.html",
-      "dest": "/card.html"
-    },
-    {
       "src": "/favicon.ico",
       "dest": "/assets/favicon.svg"
     },
