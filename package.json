@@ -23,9 +23,12 @@
     "renewal:cron": "node scripts/renewal-notification-cron.js",
     "payment:cron": "node scripts/payment-pending-cron.js",
     "seed:admin": "node scripts/seed-admin.js",
+    "migrate:supabase": "node scripts/migrate-firebase-to-supabase.js",
+    "migrate:supabase:dry": "node scripts/migrate-firebase-to-supabase.js --dry-run",
     "deploy:functions": "npm --prefix functions install && firebase deploy --only functions"
   },
   "dependencies": {
+    "@supabase/supabase-js": "^2.110.7",
     "cors": "^2.8.5",
     "dotenv": "^17.4.2",
     "express": "^4.18.3",

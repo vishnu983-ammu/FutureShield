@@ -142,6 +142,9 @@
 
   <!-- Chart.js — lightweight canvas charting library -->
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+  <script src="/scripts/supabase-config.js"></script>
+  <script src="/scripts/supabaseClient.js"></script>
+  <script src="/scripts/supabase-firestore-shim.js"></script>
   <script src="/scripts/sales-forecast.js"></script>
   <script src="/scripts/commission-engine.js"></script>
   <script src="/scripts/payment-approval.js"></script>
@@ -9933,23 +9936,105 @@
       "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
     import {
       initializeFirestore,
-      collection,
-      onSnapshot,
-      query,
-      orderBy,
+      collection as fbCollection,
+      onSnapshot as fbOnSnapshot,
+      query as fbQuery,
+      orderBy as fbOrderBy,
       limit,
-      addDoc,
-      setDoc,
-      doc,
-      getDoc,
-      updateDoc,
-      deleteDoc,
+      addDoc as fbAddDoc,
+      setDoc as fbSetDoc,
+      doc as fbDoc,
+      getDoc as fbGetDoc,
+      updateDoc as fbUpdateDoc,
+      deleteDoc as fbDeleteDoc,
       deleteField,
       serverTimestamp,
-      getDocs,
+      getDocs as fbGetDocs,
       getCountFromServer,
-      where,
+      where as fbWhere,
     } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+    // Core domains can run on Supabase when dataBackend === "supabase"
+    const FS_CORE_COLLECTIONS = new Set([
+      "closed_sales",
+      "commission_rules",
+      "expenses",
+      "expense_heads",
+      "contest_settings",
+    ]);
+
+    function sbEnabled() {
+      return !!(window.isSupabaseBackend?.() && window._sbShim);
+    }
+    function isSbRef(ref) {
+      return !!(ref && (ref.__kind === "collection" || ref.__kind === "query" || ref.__kind === "doc"));
+    }
+    function collection(dbArg, name) {
+      if (sbEnabled() && FS_CORE_COLLECTIONS.has(name)) {
+        return window._sbShim.fs.collection(window._sbShim.db, name);
+      }
+      return fbCollection(dbArg, name);
+    }
+    function doc(dbArg, pathOrRef, maybeId) {
+      if (typeof pathOrRef === "string" && sbEnabled() && FS_CORE_COLLECTIONS.has(pathOrRef)) {
+        return window._sbShim.fs.doc(window._sbShim.db, pathOrRef, maybeId);
+      }
+      if (pathOrRef && pathOrRef.__kind === "collection") {
+        return window._sbShim.fs.doc(window._sbShim.db, pathOrRef, maybeId);
+      }
+      return arguments.length === 3
+        ? fbDoc(dbArg, pathOrRef, maybeId)
+        : fbDoc(dbArg, pathOrRef);
+    }
+    function where(field, op, value) {
+      return { __dual: true, fb: fbWhere(field, op, value), sb: { __kind: "where", field: field, op: op, value: value } };
+    }
+    function orderBy(field, dir) {
+      return { __dual: true, fb: fbOrderBy(field, dir), sb: { __kind: "orderBy", field: field, dir: dir || "asc" } };
+    }
+    function query(colRef) {
+      const rest = Array.prototype.slice.call(arguments, 1);
+      if (isSbRef(colRef)) {
+        return window._sbShim.fs.query.apply(null, [colRef].concat(rest.map((c) => (c && c.sb) || c)));
+      }
+      return fbQuery.apply(null, [colRef].concat(rest.map((c) => (c && c.fb) || c)));
+    }
+    function addDoc(ref, data) {
+      return isSbRef(ref) ? window._sbShim.fs.addDoc(ref, data) : fbAddDoc(ref, data);
+    }
+    function setDoc(ref, data, opts) {
+      return isSbRef(ref) ? window._sbShim.fs.setDoc(ref, data, opts) : fbSetDoc(ref, data, opts);
+    }
+    function updateDoc(ref, data) {
+      return isSbRef(ref) ? window._sbShim.fs.updateDoc(ref, data) : fbUpdateDoc(ref, data);
+    }
+    function deleteDoc(ref) {
+      return isSbRef(ref) ? window._sbShim.fs.deleteDoc(ref) : fbDeleteDoc(ref);
+    }
+    function getDoc(ref) {
+      return isSbRef(ref) ? window._sbShim.fs.getDoc(ref) : fbGetDoc(ref);
+    }
+    function getDocs(ref) {
+      return isSbRef(ref) ? window._sbShim.fs.getDocs(ref) : fbGetDocs(ref);
+    }
+    function onSnapshot(ref, onNext, onError) {
+      return isSbRef(ref)
+        ? window._sbShim.fs.onSnapshot(ref, onNext, onError)
+        : fbOnSnapshot(ref, onNext, onError);
+    }
+
+    async function ensureSupabaseCoreReady() {
+      if (!window.isSupabaseBackend?.()) return false;
+      const client = await window.initSupabaseClient?.();
+      if (!client) {
+        console.error("[Data] Supabase backend selected but client failed to init — falling back to Firebase");
+        return false;
+      }
+      window._sbShim = window.createSupabaseFirestoreShim();
+      console.info("[Data] Supabase backend active for:", Array.from(FS_CORE_COLLECTIONS).join(", "));
+      return true;
+    }
+    await ensureSupabaseCoreReady();
 
     // ── Firebase project configuration ──────────────────────────────────
     const firebaseConfig = {
