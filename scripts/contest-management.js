@@ -69,13 +69,17 @@ window.initContestManagement = function initContestManagement(db, fs, ui) {
   function buildContestProgressSnapshotKey() {
     const liveIds = (window.getLiveContests?.() || []).map((c) => c.id).sort().join(",");
     const filter = window._contestProgressManagerFilter || "";
+    const productSig = (window.getLiveContests?.() || [])
+      .map((c) => `${c.id}:${c.productFilterMode || "all"}:${(c.productCategories || []).join(",")}`)
+      .sort()
+      .join("|");
     const salesSig = (window._closedSalesCache || [])
       .filter((s) => s.approvalStatus === "approved")
       .map(
         (s) =>
           `${s.id}:${s.premiumAmount || 0}:${s.advisorId || ""}:${s.managerId || ""}:${
-            s.submittedAt?.seconds || s.closedAt?.seconds || s.approvedAt?.seconds || ""
-          }`
+            s.productCategory || ""
+          }:${s.submittedAt?.seconds || s.closedAt?.seconds || s.approvedAt?.seconds || ""}`
       )
       .sort()
       .join("|");
@@ -83,7 +87,7 @@ window.initContestManagement = function initContestManagement(db, fs, ui) {
       .map((m) => m.id)
       .sort()
       .join(",");
-    return `${liveIds}::${filter}::${salesSig}::${mgrSig}::${(window._advisorsCache || []).length}`;
+    return `${liveIds}::${filter}::${productSig}::${salesSig}::${mgrSig}::${(window._advisorsCache || []).length}`;
   }
 
   /** Debounced render — coalesces rapid snapshot bursts into one paint. */
@@ -208,6 +212,7 @@ window.initContestManagement = function initContestManagement(db, fs, ui) {
           <p class="text-sm text-gray-600 mt-1 whitespace-pre-wrap leading-relaxed">${esc(contest.description || "")}</p>
           <div class="flex flex-wrap gap-2 mt-3">
             <span class="contest-meta-pill">${esc(criteriaLabel)}</span>
+            <span class="contest-meta-pill">${esc(formatContestProductFilterLabel(contest))}</span>
             <span class="contest-meta-pill">${esc(periodStr)}</span>
           </div>
         </div>
@@ -408,6 +413,10 @@ window.initContestManagement = function initContestManagement(db, fs, ui) {
       description: raw.description || "",
       imageBase64: raw.imageBase64 || "",
       criteriaType: raw.criteriaType || "sales_count",
+      productFilterMode: raw.productFilterMode === "specific" ? "specific" : "all",
+      productCategories: Array.isArray(raw.productCategories)
+        ? raw.productCategories.map((p) => String(p || "").trim()).filter(Boolean)
+        : [],
       advisorTarget: Number(raw.advisorTarget) || 0,
       managerTarget: Number(raw.managerTarget) || 0,
       startDate: raw.startDate || null,
@@ -550,6 +559,46 @@ window.initContestManagement = function initContestManagement(db, fs, ui) {
     return true;
   }
 
+  /** Match sale.productCategory against contest Applicable Products filter. */
+  function saleMatchesContestProducts(sale, settings) {
+    const mode = settings?.productFilterMode || "all";
+    if (mode !== "specific") return true;
+    const selected = Array.isArray(settings.productCategories)
+      ? settings.productCategories.map((p) => String(p || "").trim().toLowerCase()).filter(Boolean)
+      : [];
+    if (!selected.length) return true;
+    const cat = String(sale?.productCategory || "").trim().toLowerCase();
+    if (!cat) return false;
+    return selected.includes(cat);
+  }
+
+  function formatContestProductFilterLabel(settings) {
+    const mode = settings?.productFilterMode || "all";
+    if (mode !== "specific") return "All Products";
+    const cats = Array.isArray(settings.productCategories)
+      ? settings.productCategories.map((p) => String(p || "").trim()).filter(Boolean)
+      : [];
+    if (!cats.length) return "All Products";
+    if (cats.length <= 2) return cats.join(", ");
+    return `${cats.length} products`;
+  }
+
+  function getContestProductNameOptions(selectedNames) {
+    const fromCache = (window._productsCache || [])
+      .map((p) => String(p.name || "").trim())
+      .filter(Boolean);
+    const selected = (selectedNames || []).map((n) => String(n || "").trim()).filter(Boolean);
+    const seen = new Set();
+    const out = [];
+    for (const name of [...fromCache, ...selected]) {
+      const key = name.toLowerCase();
+      if (seen.has(key)) continue;
+      seen.add(key);
+      out.push(name);
+    }
+    return out.sort((a, b) => a.localeCompare(b));
+  }
+
   function metricFromSales(sales, criteriaType) {
     if (criteriaType === "sales_amount") {
       return sales.reduce((sum, s) => sum + (Number(s.premiumAmount) || 0), 0);
@@ -609,9 +658,12 @@ window.initContestManagement = function initContestManagement(db, fs, ui) {
     const advisorTarget = Number(settings.advisorTarget) || 0;
     const managerTarget = Number(settings.managerTarget) || 0;
 
+    // Product filter applies to both sales_count and sales_amount criteria.
     const scoped = (window._closedSalesCache || []).filter(
       (s) =>
-        window.saleBelongsToManager?.(s, managerId) && saleInContestPeriod(s, settings)
+        window.saleBelongsToManager?.(s, managerId) &&
+        saleInContestPeriod(s, settings) &&
+        saleMatchesContestProducts(s, settings)
     );
 
     const teamAdvisors = getAdvisorsForManager(managerId);
@@ -801,6 +853,7 @@ window.initContestManagement = function initContestManagement(db, fs, ui) {
           <p class="text-sm text-gray-600 mt-1 whitespace-pre-wrap leading-relaxed">${esc(contest.description || "")}</p>
           <div class="flex flex-wrap gap-2 mt-3">
             <span class="contest-meta-pill">${esc(criteriaLabel)}</span>
+            <span class="contest-meta-pill">${esc(formatContestProductFilterLabel(contest))}</span>
             <span class="contest-meta-pill">${esc(periodStr)}</span>
             <span class="contest-meta-pill">${progress.saleCount} approved sale(s)</span>
           </div>
@@ -998,6 +1051,8 @@ window.initContestManagement = function initContestManagement(db, fs, ui) {
       r.checked = r.value === (c.criteriaType || "sales_count");
     });
 
+    window.renderContestProductPicker(c.productCategories || [], c.productFilterMode || "all");
+
     const start = parseContestDate(c.startDate);
     const end = parseContestDate(c.endDate);
     setVal("contest-start-date", start ? start.toISOString().slice(0, 10) : "");
@@ -1114,6 +1169,8 @@ window.initContestManagement = function initContestManagement(db, fs, ui) {
         isActive: false,
         expired: false,
         criteriaType: "sales_count",
+        productFilterMode: "all",
+        productCategories: [],
         advisorTarget: 0,
         managerTarget: 0,
         createdAt: serverTimestamp(),
@@ -1175,6 +1232,67 @@ window.initContestManagement = function initContestManagement(db, fs, ui) {
     document.getElementById("contest-image-clear")?.classList.add("hidden");
   };
 
+  window.onContestProductModeChange = function onContestProductModeChange() {
+    const mode =
+      document.querySelector('input[name="contest-product-mode"]:checked')?.value || "all";
+    const picker = document.getElementById("contest-product-picker");
+    const errEl = document.getElementById("err-contest-products");
+    if (picker) picker.classList.toggle("hidden", mode !== "specific");
+    if (errEl) errEl.classList.add("hidden");
+    window._contestFormDirty = true;
+  };
+
+  window.renderContestProductPicker = function renderContestProductPicker(selectedNames, mode) {
+    const productMode = mode === "specific" ? "specific" : "all";
+    document.querySelectorAll('input[name="contest-product-mode"]').forEach((r) => {
+      r.checked = r.value === productMode;
+    });
+
+    const picker = document.getElementById("contest-product-picker");
+    const listEl = document.getElementById("contest-product-checkboxes");
+    const emptyEl = document.getElementById("contest-product-picker-empty");
+    const errEl = document.getElementById("err-contest-products");
+    if (errEl) errEl.classList.add("hidden");
+
+    if (picker) picker.classList.toggle("hidden", productMode !== "specific");
+    if (!listEl) return;
+
+    const selected = new Set(
+      (selectedNames || []).map((n) => String(n || "").trim().toLowerCase()).filter(Boolean)
+    );
+    const options = getContestProductNameOptions(selectedNames);
+
+    if (!options.length) {
+      listEl.innerHTML = "";
+      emptyEl?.classList.remove("hidden");
+      return;
+    }
+    emptyEl?.classList.add("hidden");
+    listEl.innerHTML = options
+      .map((name) => {
+        const checked = selected.has(name.toLowerCase()) ? "checked" : "";
+        return `<label class="inline-flex items-start gap-2 text-sm text-gray-700 cursor-pointer">
+          <input type="checkbox" class="contest-product-cb mt-0.5 text-indigo-600 rounded" value="${esc(name)}" ${checked} />
+          <span>${esc(name)}</span>
+        </label>`;
+      })
+      .join("");
+  };
+
+  function readContestProductSelectionFromForm() {
+    const mode =
+      document.querySelector('input[name="contest-product-mode"]:checked')?.value || "all";
+    if (mode !== "specific") {
+      return { productFilterMode: "all", productCategories: [] };
+    }
+    const productCategories = Array.from(
+      document.querySelectorAll("#contest-product-checkboxes .contest-product-cb:checked")
+    )
+      .map((el) => String(el.value || "").trim())
+      .filter(Boolean);
+    return { productFilterMode: "specific", productCategories };
+  }
+
   window.saveContestSettings = async function saveContestSettings() {
     if (window._session?.role !== "admin") {
       showToast("Only administrators can manage contests.", "error");
@@ -1193,11 +1311,21 @@ window.initContestManagement = function initContestManagement(db, fs, ui) {
     const isActive = document.getElementById("contest-editor-active-toggle")?.checked === true;
     const criteriaEl = document.querySelector('input[name="contest-criteria"]:checked');
     const criteriaType = criteriaEl?.value || "sales_count";
+    const { productFilterMode, productCategories } = readContestProductSelectionFromForm();
     const startStr = document.getElementById("contest-start-date")?.value || "";
     const endStr = document.getElementById("contest-end-date")?.value || "";
 
     if (!title) {
       showToast("Contest title is required.", "error");
+      return;
+    }
+    if (productFilterMode === "specific" && !productCategories.length) {
+      const errEl = document.getElementById("err-contest-products");
+      if (errEl) {
+        errEl.textContent = "Select at least one product, or choose All Products.";
+        errEl.classList.remove("hidden");
+      }
+      showToast("Select at least one product for this contest.", "error");
       return;
     }
     if (!Number.isFinite(advisorTarget) || advisorTarget <= 0) {
@@ -1240,6 +1368,8 @@ window.initContestManagement = function initContestManagement(db, fs, ui) {
         title,
         description,
         criteriaType,
+        productFilterMode,
+        productCategories,
         advisorTarget,
         managerTarget,
         isActive: !!isActive,

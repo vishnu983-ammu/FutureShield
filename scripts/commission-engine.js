@@ -133,6 +133,69 @@ function getCommissionValues(sale, computeFn) {
   return { advisor, manager, total: advisor + manager };
 }
 
+/**
+ * Soft validation: advisor commission vs company commission.
+ * Does NOT block saves — callers should warn only.
+ * @returns {{ advisor: number, company: number, exceeds: boolean, warning: string|null }}
+ */
+function compareAdvisorVsCompanyCommission(advisorCommission, companyCommission) {
+  const advisor = Number(advisorCommission) || 0;
+  const company = Number(companyCommission) || 0;
+  // Small epsilon avoids float noise (e.g. 100.0000001)
+  const exceeds = advisor > company + 0.001;
+  return {
+    advisor,
+    company,
+    exceeds,
+    warning: exceeds
+      ? "Warning: Advisor commission exceeds company commission"
+      : null,
+  };
+}
+
+/**
+ * Per-sale net commission after payout balancing.
+ * In the approve/correct UI, companyCommission is the residual:
+ *   Company = Total Commission − Advisor − Manager
+ * So Net for profit tracking = that residual (already total − payout).
+ * Negative residual (payout > total) reduces Monthly Total Created Profit.
+ *
+ * @returns {{
+ *   company: number,
+ *   payout: number,
+ *   advisor: number,
+ *   manager: number,
+ *   net: number,
+ *   isDeficit: boolean
+ * }}
+ */
+function computeSaleNetCommission(sale, computeFn) {
+  const vals = typeof computeFn === "function"
+    ? computeFn(sale)
+    : getCommissionValues(sale);
+  const advisor = Number(vals?.advisor) || 0;
+  const manager = Number(vals?.manager) || 0;
+  const payout = parseFloat((advisor + manager).toFixed(2));
+
+  let company = Number(sale?.companyCommission);
+  if (!Number.isFinite(company)) {
+    const total = Number(sale?.totalCommission);
+    // Preserve negative residual when payout exceeds total
+    company = Number.isFinite(total) ? (total - payout) : 0;
+  }
+  company = parseFloat(Number(company).toFixed(2));
+  // Residual already = Total − Payout; do not subtract payout again
+  const net = company;
+  return {
+    company,
+    payout,
+    advisor,
+    manager,
+    net,
+    isDeficit: net < -0.001,
+  };
+}
+
 function getSalePremium(sale) {
   return Number(sale?.premiumAmount) || 0;
 }
@@ -693,6 +756,9 @@ const api = {
   saleMonthKey,
   saleInMonthRange,
   saleBelongsToManager,
+  getCommissionValues,
+  compareAdvisorVsCompanyCommission,
+  computeSaleNetCommission,
   normalizeReportOpts,
   filterSales,
   aggregateCommissionReport,

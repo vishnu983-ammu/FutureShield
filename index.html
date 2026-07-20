@@ -329,39 +329,199 @@
     a[id^="dash-card-"] { display: block; text-decoration: none; color: inherit; }
     a[id^="dash-card-"].hidden { display: none !important; }
 
-    /* ── Dashboard + Reports tiles — uniform elevation & hover ── */
+    /* ── Dashboard + Reports tiles — Windows Phone Metro style ── */
+    #section-dashboard .grid {
+      perspective: 1400px;
+    }
     #section-dashboard [id^="dash-card-"],
     #section-reports .grid > button {
+      position: relative;
+      overflow: hidden;
       background: #ffffff;
-      border: 1px solid #e8eef9;
-      border-radius: 1rem;
-      box-shadow: 0 4px 16px rgba(15, 23, 42, 0.06), 0 1px 3px rgba(15, 23, 42, 0.04);
-      transition: transform 0.22s ease, box-shadow 0.22s ease, border-color 0.22s ease;
+      border: 1px solid #e8edf5;
+      border-radius: 0.375rem;
+      box-shadow: 0 2px 0 rgba(15, 23, 42, 0.04);
+      transform-style: preserve-3d;
+      transition:
+        transform 0.32s cubic-bezier(0.2, 0.85, 0.25, 1),
+        box-shadow 0.32s cubic-bezier(0.2, 0.85, 0.25, 1),
+        border-color 0.22s ease,
+        background 0.22s ease;
       will-change: transform;
+      isolation: isolate;
+      backface-visibility: hidden;
+    }
+    /* Metro accent bar (left edge) */
+    #section-dashboard [id^="dash-card-"]::before,
+    #section-reports .grid > button::before {
+      content: "";
+      position: absolute;
+      left: 0;
+      top: 0;
+      bottom: 0;
+      width: 4px;
+      background: currentColor;
+      opacity: 0.55;
+      pointer-events: none;
+      transition: width 0.28s cubic-bezier(0.2, 0.85, 0.25, 1), opacity 0.22s ease;
     }
     #section-dashboard [id^="dash-card-"]:hover,
     #section-reports .grid > button:hover {
-      transform: scale(1.02);
-      box-shadow: 0 12px 28px rgba(15, 23, 42, 0.1), 0 4px 10px rgba(15, 23, 42, 0.06);
+      transform: translateY(-6px) rotateX(7deg) rotateY(-8deg) scale(1.02);
+      border-color: #d0d7e5;
+      box-shadow:
+        0 10px 18px rgba(15, 23, 42, 0.08),
+        0 22px 40px rgba(15, 23, 42, 0.1);
+    }
+    #section-dashboard [id^="dash-card-"]:hover::before,
+    #section-reports .grid > button:hover::before {
+      width: 6px;
+      opacity: 0.9;
+    }
+    #section-dashboard [id^="dash-card-"]:active,
+    #section-reports .grid > button:active {
+      transform: translateY(-2px) rotateX(3deg) rotateY(-3deg) scale(0.995);
+      transition-duration: 0.1s;
     }
     #section-dashboard [id^="dash-card-"]:focus-visible,
     #section-reports .grid > button:focus-visible {
-      outline: 2px solid #6366f1;
+      outline: 2px solid #0f766e;
       outline-offset: 2px;
     }
+
+    /* Contest Progress — stronger Metro flip + amber accent */
+    #dash-card-contest-progress {
+      color: #d97706;
+      background: linear-gradient(155deg, #ffffff 0%, #fffbeb 78%, #fef3c7 140%);
+      border-color: #fde68a;
+    }
+    #dash-card-contest-progress:hover {
+      transform: translateY(-8px) rotateX(10deg) rotateY(-12deg) scale(1.03);
+      box-shadow:
+        0 12px 22px rgba(217, 119, 6, 0.12),
+        0 28px 48px rgba(15, 23, 42, 0.12);
+    }
+    #dash-card-contest-progress .dash-tile-metro-face {
+      transform: translateZ(0);
+      transition: transform 0.32s cubic-bezier(0.2, 0.85, 0.25, 1);
+    }
+    #dash-card-contest-progress:hover .dash-tile-metro-face {
+      transform: translateZ(18px);
+    }
+
+    /* Metro accent colors (left edge bar via currentColor) */
+    #dash-card-managers { color: #3b82f6; }
+    #dash-card-advisors { color: #a855f7; }
+    #dash-card-leads { color: #6366f1; }
+    #dash-card-approvals { color: #f59e0b; }
+    #dash-card-contest { color: #ea580c; }
+    #dash-card-closedsales { color: #0ea5e9; }
+
+    /* Icon chip — Metro press response */
+    #section-dashboard [id^="dash-card-"] > .dash-tile-metro-face > .dash-tile-icon,
+    #section-dashboard [id^="dash-card-"] > div:first-child,
+    #section-dashboard [id^="dash-card-"] .dash-tile-icon {
+      border-radius: 0.25rem;
+      transition: transform 0.28s cubic-bezier(0.2, 0.85, 0.25, 1), background-color 0.22s ease, box-shadow 0.28s ease;
+    }
+    #section-dashboard [id^="dash-card-"]:hover > .dash-tile-metro-face > .dash-tile-icon,
+    #section-dashboard [id^="dash-card-"]:hover > div:first-child,
+    #section-dashboard [id^="dash-card-"]:hover .dash-tile-icon {
+      transform: translateZ(12px) scale(1.05);
+      box-shadow: 0 4px 12px rgba(15, 23, 42, 0.1);
+    }
+
+    /* Numeric values — bold Metro display (counts only, not subtitles) */
     #section-dashboard [id^="dash-card-"] .dash-metric,
     #section-dashboard [id^="dash-card-"] [id^="count-"],
-    #section-dashboard [id^="dash-card-"] [id^="dash-contest"],
+    #section-dashboard #dash-contest-progress-count,
+    #section-dashboard #dash-contest-pct,
     #section-reports [id^="reports-count-"] {
       font-family: 'Plus Jakarta Sans', Inter, system-ui, sans-serif;
       font-weight: 800;
-      letter-spacing: -0.02em;
+      font-size: 1.7rem;
+      line-height: 1.15;
+      letter-spacing: -0.03em;
       font-variant-numeric: tabular-nums;
-      font-feature-settings: "tnum" 1;
+      font-feature-settings: "tnum" 1, "ss01" 1;
+      transition: color 0.22s ease, transform 0.28s ease;
+    }
+    #section-dashboard [id^="dash-card-"]:hover [id^="count-"],
+    #section-dashboard [id^="dash-card-"]:hover #dash-contest-progress-count,
+    #section-dashboard [id^="dash-card-"]:hover #dash-contest-pct {
+      transform: translateY(-1px);
     }
     #section-dashboard [id^="dash-card-"] p.text-sm {
-      font-weight: 500;
-      letter-spacing: 0.01em;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+      text-transform: none;
+      color: #475569;
+    }
+    /* Subtitles — match adjacent tiles (text-xs / font-medium), never metric size */
+    #section-dashboard [id^="dash-card-"] .dash-tile-sub,
+    #section-dashboard [id^="dash-card-"] p.text-xs,
+    #section-dashboard #dash-contest-progress-sub,
+    #section-dashboard #dash-contest-sub {
+      font-size: 0.75rem !important;
+      font-weight: 500 !important;
+      line-height: 1.25 !important;
+      letter-spacing: 0 !important;
+      font-variant-numeric: normal;
+      transition: color 0.22s ease;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      #section-dashboard [id^="dash-card-"],
+      #section-reports .grid > button,
+      #dash-card-contest-progress .dash-tile-metro-face {
+        transition: border-color 0.15s ease, box-shadow 0.15s ease !important;
+        transform: none !important;
+      }
+      #section-dashboard [id^="dash-card-"]:hover,
+      #section-reports .grid > button:hover,
+      #dash-card-contest-progress:hover {
+        transform: none !important;
+      }
+    }
+
+    /* Commission / profit finance tiles — accent surfaces */
+    #dash-card-revenue {
+      background: linear-gradient(155deg, #ffffff 0%, #ecfdf5 72%, #d1fae5 140%);
+      border-color: #a7f3d0;
+      color: #059669;
+    }
+    #dash-card-commission {
+      background: linear-gradient(155deg, #ffffff 0%, #f5f3ff 72%, #ede9fe 140%);
+      border-color: #ddd6fe;
+      color: #7c3aed;
+    }
+    #dash-card-company-commission {
+      background: linear-gradient(155deg, #ffffff 0%, #f0fdfa 72%, #ccfbf1 140%);
+      border-color: #99f6e4;
+      color: #0d9488;
+    }
+    #dash-card-total-expenses {
+      background: linear-gradient(155deg, #ffffff 0%, #fff1f2 72%, #ffe4e6 140%);
+      border-color: #fecdd3;
+      color: #e11d48;
+    }
+    #dash-card-created-profit {
+      background: linear-gradient(155deg, #ffffff 0%, #fff7ed 55%, #ffedd5 130%);
+      border-color: #fed7aa;
+      color: #ea580c;
+    }
+    #dash-card-revenue:hover,
+    #dash-card-commission:hover,
+    #dash-card-company-commission:hover,
+    #dash-card-total-expenses:hover,
+    #dash-card-created-profit:hover {
+      border-color: currentColor;
+    }
+    #dash-card-created-profit #count-created-profit {
+      color: #c2410c;
+    }
+    #dash-card-created-profit #dash-created-profit-sub {
+      color: #ea580c;
     }
     #main-content {
       background: #F4F7FE;
@@ -377,6 +537,8 @@
     html.has-session.role-advisor #dash-card-company-commission,
     html.has-session.role-manager #dash-card-total-expenses,
     html.has-session.role-advisor #dash-card-total-expenses,
+    html.has-session.role-manager #dash-card-created-profit,
+    html.has-session.role-advisor #dash-card-created-profit,
     html.has-session.role-manager #dash-card-revenue,
     html.has-session.role-advisor #dash-card-revenue,
     html.has-session.role-manager #dash-card-commission,
@@ -400,11 +562,13 @@
     #dash-card-revenue,
     #dash-card-commission,
     #dash-card-company-commission,
-    #dash-card-total-expenses { display: none; }
+    #dash-card-total-expenses,
+    #dash-card-created-profit { display: none; }
     html.has-session.role-admin #dash-card-revenue,
     html.has-session.role-admin #dash-card-commission,
     html.has-session.role-admin #dash-card-company-commission,
-    html.has-session.role-admin #dash-card-total-expenses { display: flex; }
+    html.has-session.role-admin #dash-card-total-expenses,
+    html.has-session.role-admin #dash-card-created-profit { display: flex; }
     html.has-session.role-admin #dash-active-period-hint { display: block !important; }
 
     /* Route transition — neutral loader instead of dashboard flash */
@@ -2510,21 +2674,23 @@
      DASHBOARD TILES — insert into admin/manager dashboard grid
 ═══════════════════════════════════════════════════════════════════ -->
 
-            <!-- Contest Progress card (admin) -->
+            <!-- Contest Progress card (admin) — Metro interactive tile -->
             <a href="/contest-progress" id="dash-card-contest-progress"
-              class="bg-white rounded-2xl shadow-sm p-6 flex items-center gap-5 border border-gray-100
-                     hover:shadow-md hover:border-amber-200 transition-all cursor-pointer group">
-              <div class="w-14 h-14 rounded-xl bg-amber-50 flex items-center justify-center
-                          group-hover:bg-amber-100 transition-colors">
-                <svg class="w-7 h-7 text-amber-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                    d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z"/>
-                </svg>
-              </div>
-              <div>
-                <p class="text-sm text-gray-500 font-medium">Contest Progress</p>
-                <p id="dash-contest-progress-count" class="text-3xl font-bold text-amber-600 mt-1">—</p>
-                <p id="dash-contest-progress-sub" class="text-xs text-amber-500 mt-1 font-medium">Active contests</p>
+              class="bg-white rounded-md shadow-sm p-6 flex items-center gap-5 border border-amber-100
+                     cursor-pointer group dash-tile-metro">
+              <div class="dash-tile-metro-face flex items-center gap-5 w-full">
+                <div class="dash-tile-icon w-14 h-14 rounded bg-amber-50 flex items-center justify-center
+                            group-hover:bg-amber-100 transition-colors shrink-0">
+                  <svg class="w-7 h-7 text-amber-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                      d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z"/>
+                  </svg>
+                </div>
+                <div class="min-w-0">
+                  <p class="text-sm text-gray-500 font-medium">Contest Progress</p>
+                  <p id="dash-contest-progress-count" class="dash-metric text-3xl font-bold text-amber-600 mt-1">—</p>
+                  <p id="dash-contest-progress-sub" class="dash-tile-sub text-xs text-amber-500 mt-1 font-medium">Active contests</p>
+                </div>
               </div>
             </a>
 
@@ -2549,7 +2715,7 @@
               <div>
                 <p class="text-sm text-gray-500 font-medium">Sales Contest</p>
                 <p id="dash-contest-pct" class="text-3xl font-bold text-orange-600 mt-1">—</p>
-                <p id="dash-contest-sub" class="text-xs text-orange-500 mt-1 font-medium">Team progress</p>
+                <p id="dash-contest-sub" class="dash-tile-sub text-xs text-orange-500 mt-1 font-medium">Team progress</p>
               </div>
             </a>
 
@@ -2557,9 +2723,8 @@
             <!-- Total Approved Revenue card (Admin — historical) -->
             <button type="button" id="dash-card-revenue"
               onclick="window.openDashboardTileDrilldown('revenue')"
-              class="text-left bg-white rounded-2xl shadow-sm p-6 flex items-center gap-5 border border-gray-100
-                        hover:shadow-md hover:border-emerald-200 transition-all cursor-pointer w-full">
-              <div class="w-14 h-14 rounded-xl bg-emerald-50 flex items-center justify-center">
+              class="dash-finance-tile text-left rounded-2xl p-6 flex items-center gap-5 cursor-pointer w-full group">
+              <div class="dash-tile-icon w-14 h-14 rounded-xl bg-emerald-50 flex items-center justify-center">
                 <svg class="w-7 h-7 text-emerald-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                     d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11
@@ -2567,7 +2732,7 @@
                        12a9 9 0 11-18 0 9 9 0 0118 0z"/>
                 </svg>
               </div>
-              <div>
+              <div class="min-w-0">
                 <p id="dash-revenue-label" class="text-sm text-gray-500 font-medium">Approved Revenue</p>
                 <p id="count-revenue" class="text-2xl font-bold text-emerald-600 mt-1">₹ —</p>
                 <p id="dash-revenue-sub" class="text-xs text-emerald-500 mt-1 font-medium">From closed leads</p>
@@ -2601,9 +2766,8 @@
             <!-- Total Commission Paid card (Admin — historical) -->
             <button type="button" id="dash-card-commission"
               onclick="window.openDashboardTileDrilldown('commission')"
-              class="text-left bg-white rounded-2xl shadow-sm p-6 flex items-center gap-5 border border-gray-100
-                        hover:shadow-md hover:border-violet-200 transition-all cursor-pointer w-full">
-              <div class="w-14 h-14 rounded-xl bg-violet-50 flex items-center justify-center">
+              class="dash-finance-tile text-left rounded-2xl p-6 flex items-center gap-5 cursor-pointer w-full group">
+              <div class="dash-tile-icon w-14 h-14 rounded-xl bg-violet-50 flex items-center justify-center">
                 <svg class="w-7 h-7 text-violet-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                     d="M11 3.055A9.001 9.001 0 1020.945 13H11V3.055z"/>
@@ -2621,9 +2785,8 @@
             <!-- Total Company Commission (Admin only) -->
             <button type="button" id="dash-card-company-commission"
               onclick="window.openDashboardTileDrilldown('company')"
-              class="text-left bg-white rounded-2xl shadow-sm p-6 flex items-center gap-5 border border-gray-100
-                        hover:shadow-md hover:border-teal-200 transition-all cursor-pointer w-full">
-              <div class="w-14 h-14 rounded-xl bg-teal-50 flex items-center justify-center">
+              class="dash-finance-tile text-left rounded-2xl p-6 flex items-center gap-5 cursor-pointer w-full group">
+              <div class="dash-tile-icon w-14 h-14 rounded-xl bg-teal-50 flex items-center justify-center">
                 <svg class="w-7 h-7 text-teal-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                     d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"/>
@@ -2640,9 +2803,8 @@
             <!-- Total Expenses (Admin only) -->
             <button type="button" id="dash-card-total-expenses"
               onclick="window.openDashboardTileDrilldown('expenses')"
-              class="text-left bg-white rounded-2xl shadow-sm p-6 flex items-center gap-5 border border-gray-100
-                        hover:shadow-md hover:border-rose-200 transition-all cursor-pointer w-full">
-              <div class="w-14 h-14 rounded-xl bg-rose-50 flex items-center justify-center">
+              class="dash-finance-tile text-left rounded-2xl p-6 flex items-center gap-5 cursor-pointer w-full group">
+              <div class="dash-tile-icon w-14 h-14 rounded-xl bg-rose-50 flex items-center justify-center">
                 <svg class="w-7 h-7 text-rose-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                     d="M17 9V7a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2m2 4h10a2 2 0 002-2v-6a2 2 0 00-2-2H9a2 2 0 00-2 2v6a2 2 0 002 2zm7-5a2 2 0 11-4 0 2 2 0 014 0z"/>
@@ -2654,6 +2816,23 @@
                 <p id="dash-total-expenses-sub" class="text-xs text-rose-400 mt-1 font-medium">Approved & paid</p>
               </div>
             </button>
+
+            <!-- This Month's Total Generated Commission (Admin only) -->
+            <div id="dash-card-created-profit"
+              title="Company + Advisor + Manager + Customer commission for the selected period"
+              class="dash-finance-tile text-left rounded-2xl p-6 flex items-center gap-5 w-full group">
+              <div class="dash-tile-icon w-14 h-14 rounded-xl bg-orange-50 flex items-center justify-center">
+                <svg class="w-7 h-7 text-orange-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                    d="M17 9V7a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2m2 4h10a2 2 0 002-2v-6a2 2 0 00-2-2H9a2 2 0 00-2 2v6a2 2 0 002 2zm7-5a2 2 0 11-4 0 2 2 0 014 0z"/>
+                </svg>
+              </div>
+              <div>
+                <p class="text-sm text-gray-500 font-medium">This Month's Total Generated Commission</p>
+                <p id="count-created-profit" class="text-2xl font-bold text-orange-600 mt-1">₹ —</p>
+                <p id="dash-created-profit-sub" class="text-xs text-orange-500 mt-1 font-medium">Company + Advisor + Manager + Customer</p>
+              </div>
+            </div>
 
           </div>
         </section>
@@ -6672,6 +6851,28 @@
             </div>
 
             <div>
+              <p class="block text-xs font-semibold text-gray-500 uppercase tracking-wide mb-2">Applicable Products</p>
+              <p class="text-xs text-gray-400 mb-2">Limit contest progress to sales in selected product categories. Applies to both Sales Count and Sales Amount.</p>
+              <div class="flex flex-wrap gap-4 mb-3">
+                <label class="inline-flex items-center gap-2 text-sm text-gray-700 cursor-pointer">
+                  <input type="radio" name="contest-product-mode" value="all" class="text-indigo-600" checked
+                    onchange="window.onContestProductModeChange()" />
+                  All Products
+                </label>
+                <label class="inline-flex items-center gap-2 text-sm text-gray-700 cursor-pointer">
+                  <input type="radio" name="contest-product-mode" value="specific" class="text-indigo-600"
+                    onchange="window.onContestProductModeChange()" />
+                  Specific Products
+                </label>
+              </div>
+              <div id="contest-product-picker" class="hidden rounded-xl border border-gray-200 bg-gray-50 p-3">
+                <div id="contest-product-checkboxes" class="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-48 overflow-y-auto"></div>
+                <p id="contest-product-picker-empty" class="hidden text-xs text-amber-600 mt-1">No products found. Add products in Product Settings first.</p>
+                <p id="err-contest-products" class="text-xs text-red-500 hidden mt-2"></p>
+              </div>
+            </div>
+
+            <div>
               <p class="block text-xs font-semibold text-gray-500 uppercase tracking-wide mb-2">Contest Image</p>
               <div class="flex flex-wrap items-start gap-4">
                 <div class="relative w-32 h-32 rounded-xl border-2 border-dashed border-gray-200 bg-gray-50 overflow-hidden flex items-center justify-center">
@@ -7700,6 +7901,8 @@
           </div>
 
           <p id="approve-sale-validation-msg" class="hidden text-xs font-medium text-red-600"></p>
+          <p id="approve-sale-advisor-company-warning"
+             class="hidden text-xs font-medium text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2"></p>
         </div>
 
         <!-- Customer Commission Sharing (Admin) -->
@@ -10362,7 +10565,7 @@
       window._dashboardDataLoading = !!loading;
       const tileIds = [
         "count-closedsales",
-        "count-revenue", "count-commission-total", "count-company-commission", "count-total-expenses", "count-approvals",
+        "count-revenue", "count-commission-total", "count-company-commission", "count-total-expenses", "count-created-profit", "count-approvals",
       ];
       tileIds.forEach(id => {
         const el = document.getElementById(id);
@@ -10595,6 +10798,59 @@
       const expSub = el("dash-total-expenses-sub");
       if (expSub && window._session?.role === "admin") {
         expSub.textContent = `Approved & paid · ${periodLabel}`;
+      }
+
+      // This Month's Total Generated Commission (gross) =
+      // Company + Advisor + Manager + Customer (no expenses)
+      if (window._session?.role === "admin") {
+        const genOpts = { sales: approvedSales, label: periodLabel };
+        const generated = typeof window.computeMonthlyGeneratedCommission === "function"
+          ? window.computeMonthlyGeneratedCommission(genOpts)
+          : (typeof window.computeMonthlyCreatedProfit === "function"
+            ? window.computeMonthlyCreatedProfit(genOpts)
+            : (() => {
+                let company = 0;
+                let advisor = 0;
+                let manager = 0;
+                let customer = 0;
+                approvedSales.forEach((s) => {
+                  const vals = commFn(s);
+                  const adv = Number(vals.advisor) || 0;
+                  const mgr = Number(vals.manager) || 0;
+                  let co = Number(s.companyCommission);
+                  if (!Number.isFinite(co)) {
+                    const t = Number(s.totalCommission);
+                    co = Number.isFinite(t) ? (t - adv - mgr) : 0;
+                  }
+                  const cust = Number(s.customerCommissionTotal) > 0
+                    ? Number(s.customerCommissionTotal)
+                    : (Number(s.customerCompanyContribution) || 0) + (Number(s.customerAgentContribution) || 0);
+                  company += co;
+                  advisor += adv;
+                  manager += mgr;
+                  customer += cust;
+                });
+                return {
+                  companyCommission: company,
+                  advisorCommission: advisor,
+                  managerCommission: manager,
+                  customerCommission: customer,
+                  total: company + advisor + manager + customer,
+                  label: periodLabel,
+                };
+              })());
+        setMetric("count-created-profit", fmtMoney(generated.total));
+        const createdSub = el("dash-created-profit-sub");
+        if (createdSub) {
+          createdSub.textContent =
+            `Company + Advisor + Manager + Customer · ${generated.label || periodLabel}`;
+        }
+        const createdVal = el("count-created-profit");
+        if (createdVal) {
+          createdVal.classList.add("text-orange-600");
+          createdVal.classList.remove("text-rose-600", "text-red-700");
+        }
+        console.info("[Dashboard] Monthly generated commission", generated);
       }
 
       const leadPendingAll = window._pendingLeadApprovalsCache || [];
@@ -12346,6 +12602,19 @@
       // Re-render commission rules editor if open (product list may have changed)
       if (typeof window.renderCommissionRulesList === "function") {
         window.renderCommissionRulesList();
+      }
+      // Refresh contest product checkboxes if the contest editor is open
+      if (
+        typeof window.renderContestProductPicker === "function" &&
+        window._selectedContestId &&
+        !document.getElementById("contest-editor-panel")?.classList.contains("hidden")
+      ) {
+        const mode =
+          document.querySelector('input[name="contest-product-mode"]:checked')?.value || "all";
+        const selected = Array.from(
+          document.querySelectorAll("#contest-product-checkboxes .contest-product-cb:checked")
+        ).map((el) => el.value);
+        window.renderContestProductPicker(selected, mode);
       }
 
       // Counters for the summary bar
@@ -14175,10 +14444,6 @@
         document.getElementById("approve-sale-total-commission")?.focus();
         return;
       }
-      if (!dist.splitValid) {
-        window.showToast("Advisor + Manager commission cannot exceed Total Commission.", "error");
-        return;
-      }
       if (!dist.customerValid) {
         window.showToast(
           `Agent contribution cannot exceed ${dist.isDirect ? "Manager" : "Advisor"} commission.`,
@@ -14186,6 +14451,27 @@
         );
         document.getElementById("approve-sale-customer-agent")?.focus();
         return;
+      }
+
+      // Negative company share (payout > total): confirm, then allow save as-is
+      if (dist.payoutExceedsTotal || dist.company < -0.001) {
+        const proceedDeficit = window.confirm(
+          "The advisor/manager payout exceeds the total commission, resulting in a negative company share. Do you want to proceed and deduct this from the total profit?"
+        );
+        if (!proceedDeficit) return;
+      } else {
+        // Advisor > Company but company still non-negative
+        const advisorExceedsCompany = !dist.isDirect && (
+          (typeof window.CommissionEngine?.compareAdvisorVsCompanyCommission === "function"
+            ? window.CommissionEngine.compareAdvisorVsCompanyCommission(dist.advisor, dist.company).exceeds
+            : dist.advisor > dist.company + 0.001)
+        );
+        if (advisorExceedsCompany) {
+          const proceed = window.confirm(
+            "Warning: Advisor commission is higher than the company commission. Are you sure you want to proceed?"
+          );
+          if (!proceed) return;
+        }
       }
 
       const btn     = document.getElementById("btn-approve-sale");
@@ -14235,7 +14521,9 @@
         const agentAllocated = skipAgentPayout ? Math.max(0, Number(dist.advisor) || 0) : 0;
         const advisorCommission = skipAgentPayout ? 0 : dist.advisor;
         const managerCommission = dist.manager;
-        let companyCommission = Math.max(0, parseFloat(Number(dist.company).toFixed(2)));
+        // Allow negative company share when payout exceeds total (tracked in monthly created profit)
+        let companyCommission = parseFloat(Number(dist.company).toFixed(2));
+        if (!Number.isFinite(companyCommission)) companyCommission = 0;
         if (skipAgentPayout && agentAllocated > 0) {
           companyCommission = parseFloat((companyCommission + agentAllocated).toFixed(2));
         }
@@ -22299,7 +22587,9 @@
       advisor = parseFloat(advisor.toFixed(2));
       manager = parseFloat(manager.toFixed(2));
       const company = parseFloat((total - advisor - manager).toFixed(2));
+      // Soft flag only — negative company / payout > total no longer hard-blocks save
       const splitValid = total > 0 && (advisor + manager) <= (total + 0.001) && company >= -0.001;
+      const payoutExceedsTotal = total > 0 && !splitValid;
 
       let customerCompany = Math.max(0, Number(document.getElementById("approve-sale-customer-company")?.value) || 0);
       let customerAgent = Math.max(0, Number(document.getElementById("approve-sale-customer-agent")?.value) || 0);
@@ -22316,8 +22606,9 @@
 
       return {
         total, advisor, manager, company,
-        valid: splitValid && customerValid,
+        valid: customerValid && total > 0,
         splitValid,
+        payoutExceedsTotal,
         customerValid,
         isDirect,
         customerCompany,
@@ -22327,6 +22618,7 @@
         agentPayable,
         advisorPayable,
         managerPayable,
+        advisorExceedsCompany: !isDirect && advisor > company + 0.001,
       };
     };
 
@@ -22351,17 +22643,35 @@
           minimumFractionDigits: 0,
           maximumFractionDigits: 2,
         });
-        companyEl.classList.toggle("text-red-600", !dist.splitValid && dist.total > 0);
-        companyEl.classList.toggle("text-gray-700", dist.splitValid || dist.total <= 0);
+        const negCompany = dist.payoutExceedsTotal || dist.company < -0.001;
+        companyEl.classList.toggle("text-red-600", negCompany && dist.total > 0);
+        companyEl.classList.toggle("text-gray-700", !negCompany || dist.total <= 0);
       }
 
       if (msgEl) {
-        if (dist.total > 0 && !dist.splitValid) {
-          msgEl.textContent = "Advisor + Manager cannot exceed Total Commission.";
-          msgEl.classList.remove("hidden");
+        if (dist.total > 0 && dist.payoutExceedsTotal) {
+          msgEl.textContent =
+            "Advisor/manager payout exceeds total — company share is negative. Save stays enabled; you will be asked to confirm.";
+          msgEl.classList.remove("hidden", "text-red-600");
+          msgEl.classList.add("text-amber-700");
         } else {
           msgEl.textContent = "";
           msgEl.classList.add("hidden");
+          msgEl.classList.remove("text-amber-700");
+          msgEl.classList.add("text-red-600");
+        }
+      }
+
+      // Soft warning: advisor > company (and split still non-negative)
+      const warnEl = document.getElementById("approve-sale-advisor-company-warning");
+      if (warnEl) {
+        if (dist.total > 0 && !dist.payoutExceedsTotal && dist.advisorExceedsCompany) {
+          warnEl.textContent =
+            "Warning: Advisor commission is higher than the company commission. You can still save — you will be asked to confirm.";
+          warnEl.classList.remove("hidden");
+        } else {
+          warnEl.textContent = "";
+          warnEl.classList.add("hidden");
         }
       }
 
@@ -22399,8 +22709,10 @@
         }
       }
 
+      // Disable Save only for missing total or invalid customer share.
+      // Negative company / payout > total must NEVER disable Save — confirm on submit.
       if (btn) {
-        btn.disabled = !(dist.total > 0 && dist.valid);
+        btn.disabled = !(dist.total > 0 && dist.customerValid);
       }
 
       if (liveEl && !document.getElementById("approve-sale-edit-fields")?.classList.contains("hidden")) {
@@ -25623,21 +25935,26 @@
     window.showToast = function (message, type = "success") {
       const toast = document.getElementById("toast");
       const isSuccess = type === "success";
+      const isWarning = type === "warning";
 
       toast.className = isSuccess
         ? "show bg-green-600 text-white"
-        : "show bg-red-600 text-white";
+        : isWarning
+          ? "show bg-amber-600 text-white"
+          : "show bg-red-600 text-white";
 
       toast.innerHTML = `
         <svg class="w-4 h-4 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
           ${isSuccess
             ? '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/>'
-            : '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>'}
+            : isWarning
+              ? '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/>'
+              : '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>'}
         </svg>
         <span>${message}</span>`;
 
       clearTimeout(_toastTimer);
-      _toastTimer = setTimeout(() => toast.classList.remove("show"), 3800);
+      _toastTimer = setTimeout(() => toast.classList.remove("show"), isWarning ? 5200 : 3800);
     };
 
   </script>

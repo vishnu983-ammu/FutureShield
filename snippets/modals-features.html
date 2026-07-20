@@ -2,21 +2,23 @@
      DASHBOARD TILES — insert into admin/manager dashboard grid
 ═══════════════════════════════════════════════════════════════════ -->
 
-            <!-- Contest Progress card (admin) -->
+            <!-- Contest Progress card (admin) — Metro interactive tile -->
             <a href="/contest-progress" id="dash-card-contest-progress"
-              class="bg-white rounded-2xl shadow-sm p-6 flex items-center gap-5 border border-gray-100
-                     hover:shadow-md hover:border-amber-200 transition-all cursor-pointer group">
-              <div class="w-14 h-14 rounded-xl bg-amber-50 flex items-center justify-center
-                          group-hover:bg-amber-100 transition-colors">
-                <svg class="w-7 h-7 text-amber-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                    d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z"/>
-                </svg>
-              </div>
-              <div>
-                <p class="text-sm text-gray-500 font-medium">Contest Progress</p>
-                <p id="dash-contest-progress-count" class="text-3xl font-bold text-amber-600 mt-1">—</p>
-                <p id="dash-contest-progress-sub" class="text-xs text-amber-500 mt-1 font-medium">Active contests</p>
+              class="bg-white rounded-md shadow-sm p-6 flex items-center gap-5 border border-amber-100
+                     cursor-pointer group dash-tile-metro">
+              <div class="dash-tile-metro-face flex items-center gap-5 w-full">
+                <div class="dash-tile-icon w-14 h-14 rounded bg-amber-50 flex items-center justify-center
+                            group-hover:bg-amber-100 transition-colors shrink-0">
+                  <svg class="w-7 h-7 text-amber-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                      d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z"/>
+                  </svg>
+                </div>
+                <div class="min-w-0">
+                  <p class="text-sm text-gray-500 font-medium">Contest Progress</p>
+                  <p id="dash-contest-progress-count" class="dash-metric text-3xl font-bold text-amber-600 mt-1">—</p>
+                  <p id="dash-contest-progress-sub" class="dash-tile-sub text-xs text-amber-500 mt-1 font-medium">Active contests</p>
+                </div>
               </div>
             </a>
 
@@ -41,7 +43,7 @@
               <div>
                 <p class="text-sm text-gray-500 font-medium">Sales Contest</p>
                 <p id="dash-contest-pct" class="text-3xl font-bold text-orange-600 mt-1">—</p>
-                <p id="dash-contest-sub" class="text-xs text-orange-500 mt-1 font-medium">Team progress</p>
+                <p id="dash-contest-sub" class="dash-tile-sub text-xs text-orange-500 mt-1 font-medium">Team progress</p>
               </div>
             </a>
 

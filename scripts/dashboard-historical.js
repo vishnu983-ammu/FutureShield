@@ -178,6 +178,81 @@
     return (global._expensesCache || []).filter((e) => e.paymentStatus === "paid");
   };
 
+  /**
+   * This Month / selected-period "Total Generated Commission" (gross):
+   * Σ (Company + Advisor + Manager + Customer Commission)
+   * Expenses are excluded.
+   */
+  global.computeMonthlyGeneratedCommission = function computeMonthlyGeneratedCommission(opts) {
+    const period = typeof global.getDashboardPeriodRange === "function"
+      ? global.getDashboardPeriodRange()
+      : { label: "Current month", fromDate: null, toDate: null };
+
+    let sales;
+    if (opts?.sales) {
+      sales = opts.sales;
+    } else if (typeof global.getDashboardPeriodSales === "function") {
+      sales = global.getDashboardPeriodSales();
+    } else {
+      sales = (global._closedSalesCache || []).filter((s) => s.approvalStatus === "approved");
+    }
+    if (!Array.isArray(sales)) sales = [];
+
+    const commFn = typeof global.getSaleCommissionValues === "function"
+      ? global.getSaleCommissionValues
+      : (s) => ({
+          advisor: Number(s.advisorCommission) || 0,
+          manager: Number(s.managerCommission) || 0,
+          total: (Number(s.advisorCommission) || 0) + (Number(s.managerCommission) || 0),
+        });
+
+    let companyCommission = 0;
+    let advisorCommission = 0;
+    let managerCommission = 0;
+    let customerCommission = 0;
+
+    sales.forEach((s) => {
+      const vals = commFn(s);
+      const advisor = Number(vals.advisor) || Number(s.advisorCommission) || 0;
+      const manager = Number(vals.manager) || Number(s.managerCommission) || 0;
+
+      let company = Number(s.companyCommission);
+      if (!Number.isFinite(company)) {
+        const total = Number(s.totalCommission);
+        company = Number.isFinite(total) ? (total - advisor - manager) : 0;
+      }
+
+      let customer = Number(s.customerCommissionTotal);
+      if (!Number.isFinite(customer) || customer < 0) {
+        customer = (Number(s.customerCompanyContribution) || 0)
+          + (Number(s.customerAgentContribution) || 0);
+      }
+
+      companyCommission += company;
+      advisorCommission += advisor;
+      managerCommission += manager;
+      customerCommission += customer;
+    });
+
+    const total = companyCommission + advisorCommission + managerCommission + customerCommission;
+
+    return {
+      label: opts?.label || period.label || "Current month",
+      companyCommission: parseFloat(companyCommission.toFixed(2)),
+      advisorCommission: parseFloat(advisorCommission.toFixed(2)),
+      managerCommission: parseFloat(managerCommission.toFixed(2)),
+      customerCommission: parseFloat(customerCommission.toFixed(2)),
+      advisorAgencyCommission: parseFloat((advisorCommission + managerCommission).toFixed(2)),
+      total: parseFloat(total.toFixed(2)),
+      salesCount: sales.length,
+    };
+  };
+
+  /** @deprecated use computeMonthlyGeneratedCommission */
+  global.computeMonthlyCreatedProfit = function computeMonthlyCreatedProfit(opts) {
+    return global.computeMonthlyGeneratedCommission(opts);
+  };
+
   global.syncDashboardPeriodFilterUI = function syncDashboardPeriodFilterUI() {
     if (!isAdmin()) return;
     const st = global._dashboardFilterState || defaultRange();

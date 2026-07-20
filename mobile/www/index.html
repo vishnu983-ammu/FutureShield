@@ -316,6 +316,96 @@
     .dash-section.active { display: block !important; }
     a[id^="dash-card-"] { display: block; text-decoration: none; color: inherit; }
     a[id^="dash-card-"].hidden { display: none !important; }
+
+    /* ── Dashboard tiles — Windows Phone Metro style ── */
+    #section-dashboard .grid { perspective: 1400px; }
+    #section-dashboard [id^="dash-card-"] {
+      position: relative;
+      overflow: hidden;
+      background: #ffffff;
+      border: 1px solid #e8edf5;
+      border-radius: 0.375rem;
+      box-shadow: 0 2px 0 rgba(15, 23, 42, 0.04);
+      transform-style: preserve-3d;
+      transition:
+        transform 0.32s cubic-bezier(0.2, 0.85, 0.25, 1),
+        box-shadow 0.32s cubic-bezier(0.2, 0.85, 0.25, 1),
+        border-color 0.22s ease;
+      will-change: transform;
+      isolation: isolate;
+      backface-visibility: hidden;
+    }
+    #section-dashboard [id^="dash-card-"]::before {
+      content: "";
+      position: absolute;
+      left: 0; top: 0; bottom: 0;
+      width: 4px;
+      background: currentColor;
+      opacity: 0.55;
+      pointer-events: none;
+      transition: width 0.28s cubic-bezier(0.2, 0.85, 0.25, 1), opacity 0.22s ease;
+    }
+    #section-dashboard [id^="dash-card-"]:hover {
+      transform: translateY(-6px) rotateX(7deg) rotateY(-8deg) scale(1.02);
+      border-color: #d0d7e5;
+      box-shadow:
+        0 10px 18px rgba(15, 23, 42, 0.08),
+        0 22px 40px rgba(15, 23, 42, 0.1);
+    }
+    #section-dashboard [id^="dash-card-"]:hover::before { width: 6px; opacity: 0.9; }
+    #section-dashboard [id^="dash-card-"]:active {
+      transform: translateY(-2px) rotateX(3deg) rotateY(-3deg) scale(0.995);
+      transition-duration: 0.1s;
+    }
+    #dash-card-contest-progress {
+      color: #d97706;
+      background: linear-gradient(155deg, #ffffff 0%, #fffbeb 78%, #fef3c7 140%);
+      border-color: #fde68a;
+    }
+    #dash-card-contest-progress:hover {
+      transform: translateY(-8px) rotateX(10deg) rotateY(-12deg) scale(1.03);
+    }
+    #dash-card-contest-progress .dash-tile-metro-face {
+      transition: transform 0.32s cubic-bezier(0.2, 0.85, 0.25, 1);
+    }
+    #dash-card-contest-progress:hover .dash-tile-metro-face {
+      transform: translateZ(18px);
+    }
+    #dash-card-managers { color: #3b82f6; }
+    #dash-card-advisors { color: #a855f7; }
+    #dash-card-leads { color: #6366f1; }
+    #dash-card-approvals { color: #f59e0b; }
+    #dash-card-contest { color: #ea580c; }
+    #dash-card-closedsales { color: #0ea5e9; }
+    #section-dashboard #dash-contest-progress-count,
+    #section-dashboard #dash-contest-pct,
+    #section-dashboard [id^="dash-card-"] [id^="count-"] {
+      font-weight: 800;
+      font-size: 1.7rem;
+      line-height: 1.15;
+      letter-spacing: -0.03em;
+    }
+    #section-dashboard [id^="dash-card-"] .dash-tile-sub,
+    #section-dashboard [id^="dash-card-"] p.text-xs,
+    #section-dashboard #dash-contest-progress-sub,
+    #section-dashboard #dash-contest-sub {
+      font-size: 0.75rem !important;
+      font-weight: 500 !important;
+      line-height: 1.25 !important;
+      letter-spacing: 0 !important;
+    }
+    @media (prefers-reduced-motion: reduce) {
+      #section-dashboard [id^="dash-card-"],
+      #dash-card-contest-progress .dash-tile-metro-face {
+        transition: border-color 0.15s ease, box-shadow 0.15s ease !important;
+        transform: none !important;
+      }
+      #section-dashboard [id^="dash-card-"]:hover,
+      #dash-card-contest-progress:hover {
+        transform: none !important;
+      }
+    }
+
     html.has-session.role-manager #dash-card-managers,
     html.has-session.role-advisor #dash-card-managers { display: none !important; }
     html.has-session.role-manager #nav-managers,
@@ -2381,21 +2471,23 @@
      DASHBOARD TILES — insert into admin/manager dashboard grid
 ═══════════════════════════════════════════════════════════════════ -->
 
-            <!-- Contest Progress card (admin) -->
+            <!-- Contest Progress card (admin) — Metro interactive tile -->
             <a href="/contest-progress" id="dash-card-contest-progress"
-              class="bg-white rounded-2xl shadow-sm p-6 flex items-center gap-5 border border-gray-100
-                     hover:shadow-md hover:border-amber-200 transition-all cursor-pointer group">
-              <div class="w-14 h-14 rounded-xl bg-amber-50 flex items-center justify-center
-                          group-hover:bg-amber-100 transition-colors">
-                <svg class="w-7 h-7 text-amber-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                    d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z"/>
-                </svg>
-              </div>
-              <div>
-                <p class="text-sm text-gray-500 font-medium">Contest Progress</p>
-                <p id="dash-contest-progress-count" class="text-3xl font-bold text-amber-600 mt-1">—</p>
-                <p id="dash-contest-progress-sub" class="text-xs text-amber-500 mt-1 font-medium">Active contests</p>
+              class="bg-white rounded-md shadow-sm p-6 flex items-center gap-5 border border-amber-100
+                     cursor-pointer group dash-tile-metro">
+              <div class="dash-tile-metro-face flex items-center gap-5 w-full">
+                <div class="dash-tile-icon w-14 h-14 rounded bg-amber-50 flex items-center justify-center
+                            group-hover:bg-amber-100 transition-colors shrink-0">
+                  <svg class="w-7 h-7 text-amber-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                      d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z"/>
+                  </svg>
+                </div>
+                <div class="min-w-0">
+                  <p class="text-sm text-gray-500 font-medium">Contest Progress</p>
+                  <p id="dash-contest-progress-count" class="dash-metric text-3xl font-bold text-amber-600 mt-1">—</p>
+                  <p id="dash-contest-progress-sub" class="dash-tile-sub text-xs text-amber-500 mt-1 font-medium">Active contests</p>
+                </div>
               </div>
             </a>
 
@@ -2420,7 +2512,7 @@
               <div>
                 <p class="text-sm text-gray-500 font-medium">Sales Contest</p>
                 <p id="dash-contest-pct" class="text-3xl font-bold text-orange-600 mt-1">—</p>
-                <p id="dash-contest-sub" class="text-xs text-orange-500 mt-1 font-medium">Team progress</p>
+                <p id="dash-contest-sub" class="dash-tile-sub text-xs text-orange-500 mt-1 font-medium">Team progress</p>
               </div>
             </a>
 
@@ -6106,6 +6198,28 @@
                   <input type="radio" name="contest-criteria" value="sales_amount" class="text-indigo-600" />
                   Sales Amount (Premium)
                 </label>
+              </div>
+            </div>
+
+            <div>
+              <p class="block text-xs font-semibold text-gray-500 uppercase tracking-wide mb-2">Applicable Products</p>
+              <p class="text-xs text-gray-400 mb-2">Limit contest progress to sales in selected product categories. Applies to both Sales Count and Sales Amount.</p>
+              <div class="flex flex-wrap gap-4 mb-3">
+                <label class="inline-flex items-center gap-2 text-sm text-gray-700 cursor-pointer">
+                  <input type="radio" name="contest-product-mode" value="all" class="text-indigo-600" checked
+                    onchange="window.onContestProductModeChange()" />
+                  All Products
+                </label>
+                <label class="inline-flex items-center gap-2 text-sm text-gray-700 cursor-pointer">
+                  <input type="radio" name="contest-product-mode" value="specific" class="text-indigo-600"
+                    onchange="window.onContestProductModeChange()" />
+                  Specific Products
+                </label>
+              </div>
+              <div id="contest-product-picker" class="hidden rounded-xl border border-gray-200 bg-gray-50 p-3">
+                <div id="contest-product-checkboxes" class="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-48 overflow-y-auto"></div>
+                <p id="contest-product-picker-empty" class="hidden text-xs text-amber-600 mt-1">No products found. Add products in Product Settings first.</p>
+                <p id="err-contest-products" class="text-xs text-red-500 hidden mt-2"></p>
               </div>
             </div>
 
@@ -11214,6 +11328,19 @@
       // Re-render commission rules editor if open (product list may have changed)
       if (typeof window.renderCommissionRulesList === "function") {
         window.renderCommissionRulesList();
+      }
+      // Refresh contest product checkboxes if the contest editor is open
+      if (
+        typeof window.renderContestProductPicker === "function" &&
+        window._selectedContestId &&
+        !document.getElementById("contest-editor-panel")?.classList.contains("hidden")
+      ) {
+        const mode =
+          document.querySelector('input[name="contest-product-mode"]:checked')?.value || "all";
+        const selected = Array.from(
+          document.querySelectorAll("#contest-product-checkboxes .contest-product-cb:checked")
+        ).map((el) => el.value);
+        window.renderContestProductPicker(selected, mode);
       }
 
       // Counters for the summary bar
