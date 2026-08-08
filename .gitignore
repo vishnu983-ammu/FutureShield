@@ -18,6 +18,10 @@ certs/
 # User uploads
 uploads/
 
+# Mail SMTP credentials (saved from Admin UI)
+data/mail-smtp.json
+data/
+
 # Build / binary artifacts
 public/downloads/*.apk
 public/downloads/*.apk.tmp

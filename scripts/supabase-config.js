@@ -1,12 +1,12 @@
 /**
- * FutureShield — Supabase browser config
+ * FutureShield — Supabase browser config (placeholders + env overlays)
  *
- * Fill SUPABASE_ANON_KEY with your full publishable key from
- * Supabase → Project Settings → API.
+ * Prefer env vars (Netlify / .env → scripts/env.generated.js via generate-env-config.js):
+ *   SUPABASE_URL / VITE_SUPABASE_URL
+ *   SUPABASE_ANON_KEY / VITE_SUPABASE_ANON_KEY
+ *   DATA_BACKEND = "firebase" | "supabase"
  *
- * DATA_BACKEND:
- *   "firebase"  — existing Firestore (default, safe)
- *   "supabase"  — use Supabase for sales / commissions / expenses / contests
+ * Hardcoded values below are local-dev fallbacks only.
  */
 (function (global) {
   "use strict";
@@ -14,7 +14,7 @@
   global.__FS_CONFIG__ = Object.assign({}, global.__FS_CONFIG__ || {}, {
     dataBackend: "firebase",
     supabaseUrl: "https://luzupygeymxwgwtmysyq.supabase.co",
-    // Paste your FULL anon/publishable key below (the chat value was truncated).
+    // Paste your FULL anon/publishable key below when not using env injection.
     supabaseAnonKey: "",
   });
 })(typeof window !== "undefined" ? window : globalThis);

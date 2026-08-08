@@ -49,7 +49,8 @@
         "/contest-progress": "contest-progress",
         "/contest-results": "contest-progress",
         "/contest": "contest",
-        "/payment-summary": "mgrpaymentsummary"
+        "/payment-summary": "mgrpaymentsummary",
+        "/login-activity": "loginactivity"
       };
       function routeSectionFromPath() {
         var p = (location.pathname || "/").replace(/\/$/, "") || "/";
@@ -142,11 +143,16 @@
 
   <!-- Chart.js — lightweight canvas charting library -->
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+  <script src="/scripts/env.generated.js"></script>
   <script src="/scripts/supabase-config.js"></script>
+  <script src="/scripts/env-config.js"></script>
   <script src="/scripts/supabaseClient.js"></script>
   <script src="/scripts/supabase-firestore-shim.js"></script>
   <script src="/scripts/sales-forecast.js"></script>
   <script src="/scripts/commission-engine.js"></script>
+  <script src="/scripts/mail-notifications.js"></script>
+  <script src="/scripts/mail-config-ui.js"></script>
+  <script src="/scripts/login-activity.js"></script>
   <script src="/scripts/payment-approval.js"></script>
   <script src="/scripts/manager-payment-summary.js"></script>
   <script src="/scripts/notification-navigation.js"></script>
@@ -561,7 +567,11 @@
     html.has-session.role-manager #nav-reports,
     html.has-session.role-advisor #nav-reports,
     html.has-session.role-manager #section-reports,
-    html.has-session.role-advisor #section-reports { display: none !important; }
+    html.has-session.role-advisor #section-reports,
+    html.has-session.role-manager #nav-loginactivity,
+    html.has-session.role-advisor #nav-loginactivity,
+    html.has-session.role-manager #section-loginactivity,
+    html.has-session.role-advisor #section-loginactivity { display: none !important; }
     #dash-card-revenue,
     #dash-card-commission,
     #dash-card-company-commission,
@@ -1993,6 +2003,18 @@
         <span class="nav-badge text-xs bg-slate-600 text-slate-300 px-1.5 py-0.5 rounded font-medium">Admin</span>
       </a>
 
+      <!-- Login Activity / Audit Trail (Admin-only) -->
+      <a href="/login-activity" id="nav-loginactivity" data-label="Login Activity"
+        class="nav-item flex items-center gap-3 px-3 py-2.5 rounded-lg text-slate-300
+               hover:bg-slate-700 hover:text-white text-sm transition-colors">
+        <svg class="w-5 h-5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+            d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/>
+        </svg>
+        <span class="flex-1 nav-label">Login Activity</span>
+        <span class="nav-badge text-xs bg-slate-600 text-slate-300 px-1.5 py-0.5 rounded font-medium">Admin</span>
+      </a>
+
       <!-- Leads -->
       <a href="/leads" id="nav-leads" data-label="Leads"
         class="nav-item flex items-center gap-3 px-3 py-2.5 rounded-lg text-slate-300
@@ -3186,6 +3208,64 @@
       <!-- END SECTION: HISTORICAL REPORTS -->
 
       <!-- ═══════════════════════════════════════════════
+           SECTION: LOGIN ACTIVITY (Admin-only audit trail)
+      ═══════════════════════════════════════════════ -->
+      <div id="section-loginactivity" class="dash-section space-y-6">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div>
+            <h2 class="text-xl font-semibold text-gray-800">Login Activity</h2>
+            <p class="text-sm text-gray-500 mt-0.5">
+              Audit trail of employee and manager sign-ins — who logged in, when, and session status.
+            </p>
+          </div>
+          <span class="text-xs bg-slate-700 text-slate-300 px-2.5 py-1 rounded-full font-medium">Admin Only</span>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div class="bg-white rounded-2xl border border-gray-100 shadow-sm px-5 py-4">
+            <p class="text-xs font-semibold text-emerald-600 uppercase tracking-wide">Active sessions</p>
+            <p id="login-activity-active-count" class="text-3xl font-bold text-gray-800 mt-1">0</p>
+          </div>
+          <div class="bg-white rounded-2xl border border-gray-100 shadow-sm px-5 py-4">
+            <p class="text-xs font-semibold text-indigo-600 uppercase tracking-wide">Recent logins (tracked)</p>
+            <p id="login-activity-total-count" class="text-3xl font-bold text-gray-800 mt-1">0</p>
+          </div>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden">
+          <div class="px-5 py-4 border-b border-gray-100 flex items-center justify-between gap-3">
+            <div>
+              <h3 class="text-sm font-semibold text-gray-800">Login history</h3>
+              <p class="text-xs text-gray-400 mt-0.5">Latest 200 events from the <code>login_activity</code> collection</p>
+            </div>
+            <button type="button"
+              onclick="window.renderLoginActivityPage?.(window._loginActivityCache || [])"
+              class="text-xs font-medium text-indigo-600 hover:underline">Refresh view</button>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full">
+              <thead>
+                <tr class="text-left text-xs uppercase tracking-wide text-gray-400 border-b border-gray-50 bg-gray-50/60">
+                  <th class="px-5 py-3">Name</th>
+                  <th class="px-5 py-3">User ID</th>
+                  <th class="px-5 py-3">Role</th>
+                  <th class="px-5 py-3">Login</th>
+                  <th class="px-5 py-3">Logout</th>
+                  <th class="px-5 py-3">Duration</th>
+                  <th class="px-5 py-3">Browser / IP</th>
+                  <th class="px-5 py-3">Status</th>
+                </tr>
+              </thead>
+              <tbody id="login-activity-table-body">
+                <tr><td colspan="8" class="text-center py-14 text-gray-400 text-sm">Open this page as admin to load activity.</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+      <!-- END SECTION: LOGIN ACTIVITY -->
+
+      <!-- ═══════════════════════════════════════════════
            SECTION: LEADS
       ═══════════════════════════════════════════════ -->
       <div id="section-leads" class="dash-section">
@@ -3915,6 +3995,136 @@
               Save &amp; Test Connection
             </button>
             <p id="wa-config-status" class="text-xs text-center text-gray-400 hidden"></p>
+        </div>
+
+        <!-- Mail / SMTP Configuration -->
+        <div id="mail-config-panel" class="max-w-2xl mt-8 bg-white rounded-2xl border border-gray-200 p-6 space-y-4">
+          <div class="flex items-start justify-between gap-3">
+            <div>
+              <h3 class="text-sm font-semibold text-gray-700">Mail Configuration (SMTP / Webmail)</h3>
+              <p class="text-xs text-gray-500 mt-1">
+                Save SMTP credentials to the mail server (<code>data/mail-smtp.json</code>). Settings apply immediately — no <code>.env</code> edit required for SMTP.
+                Keep <code>npm run start:mail</code> running.
+              </p>
+            </div>
+            <span id="mail-smtp-configured-badge"
+              class="hidden shrink-0 text-[10px] font-semibold uppercase tracking-wide px-2 py-1 rounded-full bg-emerald-100 text-emerald-700">
+              Configured
+            </span>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1 border-t border-gray-100">
+            <div class="sm:col-span-2">
+              <p class="text-xs font-semibold text-indigo-600 uppercase tracking-wide mb-2">Mail API endpoint</p>
+            </div>
+            <div>
+              <label for="mail-api-url-input" class="block text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1.5">
+                Mail API URL
+              </label>
+              <input id="mail-api-url-input" type="url" class="form-field"
+                placeholder="http://localhost:3004"
+                oninput="clearFieldError('mail-api-url-input')" />
+              <p id="err-mail-api-url-input" class="text-xs text-red-500 mt-1 hidden"></p>
+            </div>
+            <div>
+              <label for="mail-api-secret-input" class="block text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1.5">
+                Mail API Secret
+              </label>
+              <input id="mail-api-secret-input" type="password" class="form-field"
+                placeholder="Same as MAIL_SECRET in .env"
+                oninput="clearFieldError('mail-api-secret-input')" />
+              <p id="err-mail-api-secret-input" class="text-xs text-red-500 mt-1 hidden"></p>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 border-t border-gray-100">
+            <div class="sm:col-span-2">
+              <p class="text-xs font-semibold text-indigo-600 uppercase tracking-wide mb-2">SMTP / Webmail credentials</p>
+              <p id="mail-smtp-meta" class="text-xs text-gray-400 mb-2"></p>
+            </div>
+            <div>
+              <label for="mail-smtp-host" class="block text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1.5">
+                SMTP Host
+              </label>
+              <input id="mail-smtp-host" type="text" class="form-field"
+                placeholder="e.g. mail.yourdomain.com"
+                oninput="clearFieldError('mail-smtp-host')" />
+              <p id="err-mail-smtp-host" class="text-xs text-red-500 mt-1 hidden"></p>
+            </div>
+            <div>
+              <label for="mail-smtp-port" class="block text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1.5">
+                Port
+              </label>
+              <input id="mail-smtp-port" type="number" class="form-field" min="1" max="65535"
+                placeholder="587" value="587" />
+            </div>
+            <div>
+              <label for="mail-smtp-user" class="block text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1.5">
+                Username
+              </label>
+              <input id="mail-smtp-user" type="text" class="form-field"
+                placeholder="you@yourdomain.com"
+                autocomplete="off"
+                oninput="clearFieldError('mail-smtp-user')" />
+              <p id="err-mail-smtp-user" class="text-xs text-red-500 mt-1 hidden"></p>
+            </div>
+            <div>
+              <label for="mail-smtp-pass" class="block text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1.5">
+                Password
+              </label>
+              <input id="mail-smtp-pass" type="password" class="form-field"
+                placeholder="SMTP / webmail password"
+                autocomplete="new-password" />
+            </div>
+            <div>
+              <label for="mail-smtp-from" class="block text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1.5">
+                From Address
+              </label>
+              <input id="mail-smtp-from" type="email" class="form-field"
+                placeholder="noreply@yourdomain.com" />
+            </div>
+            <div>
+              <label for="mail-smtp-from-name" class="block text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1.5">
+                From Name
+              </label>
+              <input id="mail-smtp-from-name" type="text" class="form-field"
+                placeholder="Future Shield" />
+            </div>
+            <div class="sm:col-span-2">
+              <label class="inline-flex items-center gap-2 cursor-pointer text-sm text-gray-700">
+                <input id="mail-smtp-secure" type="checkbox"
+                  class="w-4 h-4 rounded border-gray-300 text-indigo-600 focus:ring-indigo-500" />
+                Use TLS/SSL (secure) — enable for port 465
+              </label>
+            </div>
+          </div>
+
+          <div class="flex flex-col sm:flex-row gap-3 pt-2">
+            <button type="button" id="btn-mail-config-save" onclick="window.saveMailConfiguration()"
+              class="flex-1 px-4 py-2 text-sm font-medium text-white bg-indigo-600 hover:bg-indigo-700
+                     rounded-lg transition-colors shadow-sm disabled:opacity-60">
+              Save Configuration
+            </button>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-[1fr_auto] gap-3 pt-2 border-t border-gray-100">
+            <div>
+              <label for="mail-test-to" class="block text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1.5">
+                Test Email Recipient
+              </label>
+              <input id="mail-test-to" type="email" class="form-field"
+                placeholder="Leave blank to verify connection only" />
+            </div>
+            <div class="flex items-end">
+              <button type="button" id="btn-mail-config-test" onclick="window.testMailConfiguration()"
+                class="w-full sm:w-auto px-4 py-2 text-sm font-medium text-indigo-700 bg-indigo-50 hover:bg-indigo-100
+                       border border-indigo-200 rounded-lg transition-colors disabled:opacity-60 whitespace-nowrap">
+                Test Email
+              </button>
+            </div>
+          </div>
+
+          <p id="mail-config-status" class="text-xs text-center text-gray-400 hidden"></p>
         </div>
       </div>
       <!-- END SECTION: SYSTEM CONFIGURATION -->
@@ -9448,7 +9658,7 @@
       <div class="px-6 pt-6 pb-4 border-b border-gray-100 flex items-start justify-between gap-3">
         <div>
           <h3 id="edit-adv-title" class="text-lg font-semibold text-gray-800">Edit Advisor</h3>
-          <p class="text-xs text-gray-400 mt-0.5">Update the advisor's name or mobile number</p>
+          <p class="text-xs text-gray-400 mt-0.5">Update the advisor's name, mobile, or email</p>
         </div>
         <button onclick="window.closeEditAdvisorModal()" aria-label="Close"
           class="p-1.5 rounded-lg text-gray-400 hover:bg-gray-100 hover:text-gray-600 transition-colors flex-shrink-0">
@@ -9484,6 +9694,20 @@
             maxlength="10" inputmode="numeric"
             oninput="clearFieldError('edit-adv-mobile')" />
           <p id="err-edit-adv-mobile" class="text-xs text-red-500 mt-1 hidden"></p>
+        </div>
+
+        <!-- Email (required) -->
+        <div>
+          <label for="edit-adv-email" class="block text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1.5">
+            Email Address
+            <span class="ml-1 text-red-500 font-normal normal-case tracking-normal">(required)</span>
+          </label>
+          <input id="edit-adv-email" type="email" class="form-field"
+            placeholder="e.g. priya@example.com"
+            autocomplete="email"
+            required
+            oninput="clearFieldError('edit-adv-email')" />
+          <p id="err-edit-adv-email" class="text-xs text-red-500 mt-1 hidden"></p>
         </div>
 
         <!-- Current manager info (readonly, for context) -->
@@ -9681,6 +9905,21 @@
             inputmode="numeric"
             oninput="clearFieldError('adv-mobile')" />
           <p id="err-adv-mobile" class="text-xs text-red-500 mt-1 hidden"></p>
+        </div>
+
+        <!-- ── Email (required for payout notifications) ── -->
+        <div>
+          <label for="adv-email" class="block text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1.5">
+            Email Address
+            <span class="ml-1 text-red-500 font-normal normal-case tracking-normal">(required)</span>
+          </label>
+          <input id="adv-email" type="email" class="form-field"
+            placeholder="e.g. priya@example.com"
+            autocomplete="email"
+            required
+            oninput="clearFieldError('adv-email')" />
+          <p id="err-adv-email" class="text-xs text-red-500 mt-1 hidden"></p>
+          <p class="text-xs text-gray-400 mt-1">Used for payout release notifications.</p>
         </div>
 
         <!-- ── Bank Details ── -->
@@ -10107,6 +10346,14 @@
     }
     if (typeof window.initPaymentApproval === "function") {
       window.initPaymentApproval(db, { doc, updateDoc, serverTimestamp }, _fsUi);
+    }
+    if (typeof window.initLoginActivity === "function") {
+      window.initLoginActivity(db, {
+        collection, doc, addDoc, updateDoc, serverTimestamp, onSnapshot, query, orderBy, limit,
+      });
+      if (window._session?.role === "admin") {
+        window.startLoginActivityListener?.();
+      }
     }
     if (typeof window.initExpenseManagement === "function") {
       window.initExpenseManagement(db, {
@@ -11918,6 +12165,7 @@
         const advisorDoc = {
           name:         document.getElementById("adv-name").value.trim(),
           mobile:       document.getElementById("adv-mobile").value.trim(),
+          email:        document.getElementById("adv-email").value.trim().toLowerCase(),
           bankName:     document.getElementById("adv-bank-name")?.value.trim() || "",
           bankAccountNumber: document.getElementById("adv-bank-account")?.value.trim() || "",
           bankIfsc:     (document.getElementById("adv-bank-ifsc")?.value.trim() || "").toUpperCase(),
@@ -12001,6 +12249,7 @@
         const payload = {
           name:      document.getElementById("edit-adv-name").value.trim(),
           mobile:    document.getElementById("edit-adv-mobile").value.trim(),
+          email:     document.getElementById("edit-adv-email").value.trim().toLowerCase(),
           updatedAt: serverTimestamp(),
         };
 
@@ -14833,6 +15082,22 @@
           `Company ₹${companyCommission.toLocaleString("en-IN")}` + custApproveNote,
           "success"
         );
+
+        // Non-blocking customer thank-you email when an address exists
+        try {
+          const customerEmail = (data.email || "").trim();
+          if (customerEmail) {
+            window.FsEmail?.notifyCustomerSaleThanks?.({
+              email: customerEmail,
+              customerName,
+              productCategory: data.productCategory || "",
+              premiumAmount: premium,
+              policyReference: data.policyReference || "",
+            });
+          }
+        } catch (mailErr) {
+          console.warn("[Mail] customer thanks failed (non-blocking):", mailErr);
+        }
 
         if (data.managerId) {
           createNotification(
@@ -18428,6 +18693,21 @@
 
         await addDoc(collection(db, "managers"), managerDoc);
 
+        // Non-blocking welcome email with credentials (never rolls back manager save)
+        try {
+          window.FsEmail?.notifyManagerWelcome?.({
+            name: managerDoc.name,
+            email: managerDoc.email,
+            username,
+            password: rawPassword,
+            mobile: managerDoc.mobile,
+            empId: managerDoc.empId,
+            dashboardUrl: (typeof window.fsEnv === "function" && window.fsEnv("APP_DASHBOARD_URL")) || location.origin,
+          });
+        } catch (mailErr) {
+          console.warn("[Mail] manager welcome failed (non-blocking):", mailErr);
+        }
+
         window.showToast("Manager added successfully!", "success");
         window.closeAddManagerModal();
 
@@ -18573,6 +18853,7 @@
       closedsales: "Closed Sales",
       expenses:    "Expense Management",
       reports:     "Historical Reports",
+      loginactivity: "Login Activity",
       commission:  "Commission Settings",
       settings:    "Product Settings",
       permissions: "Role Permissions",
@@ -18605,6 +18886,7 @@
       closedsales: "/closedsales",
       expenses: "/expenses",
       reports: "/reports",
+      loginactivity: "/login-activity",
       commission: "/commission-settings",
       settings: "/settings",
       permissions: "/permissions",
@@ -18675,6 +18957,9 @@
       }
       if (name === "reports" && window._session?.role !== "admin") {
         return { allowed: false, toast: ["Historical reports are available to administrators only.", "error"], redirect: "dashboard" };
+      }
+      if (name === "loginactivity" && window._session?.role !== "admin") {
+        return { allowed: false, toast: ["Login activity is available to administrators only.", "error"], redirect: "dashboard" };
       }
       if (name === "backup" && window._session?.role !== "admin") {
         return { allowed: false, toast: ["Backup settings are available to administrators only.", "error"], redirect: "dashboard" };
@@ -18897,6 +19182,7 @@
       if (name === "systemconfig" && window._session?.role === "admin") {
         setTimeout(() => {
           if (typeof window.initWaSystemConfigPanel === "function") window.initWaSystemConfigPanel();
+          if (typeof window.initMailConfigPanel === "function") window.initMailConfigPanel();
         }, 50);
       }
 
@@ -18915,6 +19201,13 @@
             window.initDashboardHistoricalReporting();
             window.refreshReportsPageBreakdown?.();
           }
+        }, 50);
+      }
+
+      if (name === "loginactivity" && window._session?.role === "admin") {
+        setTimeout(() => {
+          window.startLoginActivityListener?.();
+          window.renderLoginActivityPage?.(window._loginActivityCache || []);
         }, 50);
       }
 
@@ -19123,6 +19416,7 @@
       // ─ Show/hide sidebar nav items by role ───────────────────
       const adminOnlyNavIds = [
         "nav-managers", "nav-approvals", "nav-apisettings", "nav-systemconfig", "nav-backup", "nav-reports",
+        "nav-loginactivity",
         "nav-commission", "nav-settings", "nav-company", "nav-announcements", "nav-exammgmt", "nav-certsettings", "nav-appmgmt", "nav-permissions", "nav-profile",
         "nav-paymentstatus", "nav-advisor-approvals", "nav-contest-setup", "nav-expenses",
       ];
@@ -19155,6 +19449,7 @@
       // For managers/admins: hide dashboard quick-links that are admin-only
       const adminOnlySections = [
         "section-managers", "section-approvals", "section-apisettings", "section-systemconfig", "section-backup", "section-reports",
+        "section-loginactivity",
         "section-commission", "section-settings", "section-company", "section-announcements", "section-exammgmt", "section-certsettings", "section-appmgmt", "section-permissions", "section-profile",
         "section-paymentstatus", "section-advisor-approvals", "section-contest-setup", "section-contest-progress",
         "section-expenses",
@@ -19745,6 +20040,11 @@
         Object.keys(sessionStorage).forEach((k) => {
           if (k.startsWith("fs_mgr_ann_")) sessionStorage.removeItem(k);
         });
+        try {
+          window.recordLoginActivity?.(result);
+        } catch (actErr) {
+          console.warn("[LoginActivity] record on login failed:", actErr);
+        }
         window.showDashboard(result, { freshLogin: true });
 
       } catch (err) {
@@ -19828,6 +20128,12 @@
     window.logoutUser = function () {
       if (!confirm("Are you sure you want to sign out?")) return;
       window.closeUserMenus();
+      try {
+        window.closeLoginActivity?.();
+        window.stopLoginActivityListener?.();
+      } catch (actErr) {
+        console.warn("[LoginActivity] close on logout failed:", actErr);
+      }
       if (typeof window.closeManagerAnnouncementModal === "function") {
         window.closeManagerAnnouncementModal();
       }
@@ -21710,6 +22016,12 @@
         ok = false;
       }
 
+      const email = document.getElementById("adv-email").value.trim();
+      if (!VALID.email.test(email)) {
+        window.showFieldError("adv-email", "Enter a valid email address (required for payout notifications).");
+        ok = false;
+      }
+
       if (isAdmin) {
         const managerId = document.getElementById("adv-manager-id").value;
         if (!managerId) {
@@ -21741,6 +22053,12 @@
       const mobile = document.getElementById("edit-adv-mobile").value.trim();
       if (!/^[6-9]\d{9}$/.test(mobile)) {
         window.showFieldError("edit-adv-mobile", "Enter a valid 10-digit Indian mobile number (starts with 6–9).");
+        ok = false;
+      }
+
+      const email = document.getElementById("edit-adv-email").value.trim();
+      if (!VALID.email.test(email)) {
+        window.showFieldError("edit-adv-email", "Enter a valid email address (required for payout notifications).");
         ok = false;
       }
 
@@ -21934,12 +22252,13 @@
       if (!adv) { window.showToast("Advisor not found. Please refresh.", "error"); return; }
 
       // Clear previous errors
-      ["edit-adv-name", "edit-adv-mobile"].forEach(clearFieldError);
+      ["edit-adv-name", "edit-adv-mobile", "edit-adv-email"].forEach(clearFieldError);
 
       // Pre-fill hidden ID + form fields
       document.getElementById("edit-adv-doc-id").value    = id;
       document.getElementById("edit-adv-name").value      = adv.name;
       document.getElementById("edit-adv-mobile").value    = adv.mobile;
+      document.getElementById("edit-adv-email").value     = adv.email || "";
       document.getElementById("edit-adv-manager-display").textContent =
         adv.managerName + (adv.managerEmpId ? ` (${adv.managerEmpId})` : "");
 

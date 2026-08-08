@@ -378,6 +378,45 @@ window.initPaymentApproval = function initPaymentApproval(db, fs, ui) {
         `${roleLabel(role)} payment released` + (expenseId ? " and logged to Expenses." : "."),
         "success"
       );
+
+      // Non-blocking SMTP payout notifications via mail-server (never rolls back payment status)
+      try {
+        if (typeof window.FsEmail !== "undefined" && amount > 0) {
+          const advisors = window._advisorsCache || [];
+          const managers = window._managersCache || [];
+          const advisor = advisors.find((a) => a.id === sale.advisorId) ||
+            advisors.find((a) => (a.name || "").toLowerCase() === String(sale.advisorName || "").toLowerCase());
+          const manager = managers.find((m) => m.id === sale.managerId) ||
+            managers.find((m) => (m.name || "").toLowerCase() === String(sale.managerName || "").toLowerCase());
+
+          if (role === "advisor") {
+            window.FsEmail.notifyAdvisorPayoutReleased({
+              advisorEmail: advisor?.email || sale.advisorEmail || "",
+              advisorName: sale.advisorName || advisor?.name || "Advisor",
+              amount,
+              paymentDate: clientDate,
+              transactionId: txnId,
+              customerName: sale.customerName || "",
+              managerEmail: manager?.email || sale.managerEmail || "",
+              managerName: sale.managerName || manager?.name || "Manager",
+            });
+          } else {
+            const isDirect = window.shouldSkipAgentPayout(mergedSale);
+            window.FsEmail.notifyManagerPayoutReleased({
+              email: manager?.email || sale.managerEmail || "",
+              name: sale.managerName || manager?.name || "Manager",
+              totalAmount: amount,
+              directAmount: isDirect ? amount : 0,
+              teamAmount: isDirect ? 0 : amount,
+              paymentDate: clientDate,
+              transactionId: txnId,
+              customerName: sale.customerName || "",
+            });
+          }
+        }
+      } catch (mailErr) {
+        console.warn("[PaymentStatus] payout email failed (non-blocking):", mailErr);
+      }
     } catch (err) {
       console.error("[PaymentStatus] approve failed:", err);
       showToast("Could not release payment. Please try again.", "error");

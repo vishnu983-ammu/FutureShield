@@ -115,12 +115,41 @@ create trigger trg_contest_settings_updated
   before update on public.contest_settings
   for each row execute function public.set_updated_at();
 
+-- ── login_activity (Admin audit trail) ───────────────────────────
+create table if not exists public.login_activity (
+  id text primary key default encode(gen_random_bytes(12), 'hex'),
+  user_id text,
+  name text,
+  role text,
+  login_at timestamptz,
+  logout_at timestamptz,
+  session_duration_ms numeric,
+  session_duration_label text,
+  ip text,
+  user_agent text,
+  browser text,
+  active boolean default true,
+  data jsonb not null default '{}'::jsonb,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create index if not exists idx_login_activity_login_at on public.login_activity (login_at desc);
+create index if not exists idx_login_activity_user on public.login_activity (user_id);
+create index if not exists idx_login_activity_active on public.login_activity (active);
+
+drop trigger if exists trg_login_activity_updated on public.login_activity;
+create trigger trg_login_activity_updated
+  before update on public.login_activity
+  for each row execute function public.set_updated_at();
+
 -- ── Realtime (optional — enable in Dashboard → Database → Replication) ─
 -- alter publication supabase_realtime add table public.closed_sales;
 -- alter publication supabase_realtime add table public.commission_rules;
 -- alter publication supabase_realtime add table public.expenses;
 -- alter publication supabase_realtime add table public.expense_heads;
 -- alter publication supabase_realtime add table public.contest_settings;
+-- alter publication supabase_realtime add table public.login_activity;
 
 -- ── RLS (start open for migration; tighten with auth later) ──────────
 alter table public.closed_sales enable row level security;
@@ -128,6 +157,7 @@ alter table public.commission_rules enable row level security;
 alter table public.expense_heads enable row level security;
 alter table public.expenses enable row level security;
 alter table public.contest_settings enable row level security;
+alter table public.login_activity enable row level security;
 
 drop policy if exists "anon_all_closed_sales" on public.closed_sales;
 create policy "anon_all_closed_sales" on public.closed_sales
@@ -147,4 +177,8 @@ create policy "anon_all_expenses" on public.expenses
 
 drop policy if exists "anon_all_contest_settings" on public.contest_settings;
 create policy "anon_all_contest_settings" on public.contest_settings
+  for all to anon, authenticated using (true) with check (true);
+
+drop policy if exists "anon_all_login_activity" on public.login_activity;
+create policy "anon_all_login_activity" on public.login_activity
   for all to anon, authenticated using (true) with check (true);
